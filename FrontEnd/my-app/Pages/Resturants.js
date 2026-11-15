@@ -218,10 +218,18 @@ export default function Resturants() {
                                         <View className="absolute top-3 left-3 bg-orange-500 rounded-xl px-2.5 py-1">
                                             <Text className="text-white text-xs font-bold">{resturant.dining_type || resturant.amenity_type}</Text>
                                         </View>
-                                        {/* Rating */}
-                                        <View className="absolute top-3 right-3 bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5" style={{ elevation: isDark ? 0 : 4 }}>
+                                        {/* Rating - Click to view Google Reviews in Google Maps */}
+                                        <TouchableOpacity 
+                                            onPress={(e) => {
+                                                e.stopPropagation?.();
+                                                openGoogleReviews(resturant.restaurant_name, resturant.city, resturant.latitude, resturant.longitude);
+                                            }}
+                                            activeOpacity={0.7}
+                                            className="absolute top-3 right-3 bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5 z-20" 
+                                            style={{ elevation: isDark ? 0 : 4 }}
+                                        >
                                             <Text className="text-amber-500 font-extrabold text-sm">★ {resturant.rating}</Text>
-                                        </View>
+                                        </TouchableOpacity>
                                     </View>
 
                                     {/* Info Row */}
@@ -257,11 +265,15 @@ export default function Resturants() {
                                         <View className="flex-row justify-between items-start">
                                             <View className="flex-1 pr-2">
                                                 <Text className="text-xl text-black dark:text-white font-bold">{resturant.restaurant_name}</Text>
-                                                <View className="flex-row items-center mt-1">
+                                                <TouchableOpacity 
+                                                    onPress={() => openGoogleReviews(resturant.restaurant_name, resturant.city)}
+                                                    activeOpacity={0.7}
+                                                    className="flex-row items-center mt-1 self-start"
+                                                >
                                                     <Image source={star} className="h-4 w-4" />
                                                     <Text className="text-l font-medium text-black dark:text-white pl-2">{resturant.rating}</Text>
                                                     <Text className="text-xs text-gray-400 pl-2">({resturant.review_count} reviews)</Text>
-                                                </View>
+                                                </TouchableOpacity>
                                             </View>
                                             <View className="bg-orange-100 dark:bg-orange-900/40 rounded-lg px-2 py-1">
                                                 <Text className="text-orange-600 dark:text-orange-400 text-xs font-bold">{resturant.cuisine_type}</Text>

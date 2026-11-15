@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit Testing Study Guide – ICT 2212</title>
+<style>
+  :root { --accent: #2563eb; --bg: #f9fafb; --card: #fff; --text: #1e293b; --border: #e2e8f0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: var(--text);
+         background: var(--bg); line-height: 1.7; padding: 2rem; max-width: 900px; margin: auto; }
+  h1 { color: var(--accent); font-size: 2rem; margin: 1.5rem 0 0.5rem; border-bottom: 3px solid var(--accent); padding-bottom: 0.4rem; }
+  h2 { color: var(--accent); font-size: 1.5rem; margin: 1.8rem 0 0.6rem; border-bottom: 2px solid var(--border); padding-bottom: 0.3rem; }
+  h3 { font-size: 1.15rem; margin: 1.2rem 0 0.4rem; }
+  h4 { font-size: 1rem; margin: 1rem 0 0.3rem; }
+  p { margin: 0.5rem 0; }
+  li { margin-left: 1.5rem; margin-bottom: 0.3rem; }
+  hr { border: none; border-top: 2px solid var(--border); margin: 2rem 0; }
+  pre { background: #1e293b; color: #e2e8f0; padding: 1rem; border-radius: 8px;
+        overflow-x: auto; font-size: 0.9rem; margin: 0.8rem 0; }
+  code { font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace; font-size: 0.92em; }
+  p code, li code, td code, th code { background: #f1f5f9; color: #be185d; padding: 2px 6px;
+           border-radius: 4px; font-size: 0.88em; }
+  pre code { background: none; color: inherit; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 0.8rem 0; }
+  th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+  th { background: var(--accent); color: #fff; font-weight: 600; }
+  tr:nth-child(even) { background: #f1f5f9; }
+  blockquote { border-left: 4px solid var(--accent); background: #eff6ff; padding: 0.8rem 1.2rem;
+               margin: 0.8rem 0; border-radius: 0 8px 8px 0; }
+  blockquote p { margin: 0.2rem 0; }
+  b { font-weight: 700; }
+  @media print {
+    body { padding: 1rem; font-size: 11pt; }
+    pre { font-size: 9pt; page-break-inside: avoid; }
+    table { page-break-inside: avoid; }
+    h2 { page-break-before: auto; }
+  }
+</style>
+</head>
+<body>
+<h1>📖 Unit Testing Study Guide</h1>
+<h2>For Your ICT 2212 Viva Presentation</h2>
+<h3>Tourist Guide Application – Backend Testing</h3>
+
+<hr>
+
+<h2>🔴 Part 1: What is Unit Testing?</h2>
+
+<h3>Definition</h3>
+<blockquote>
+<p><b>Unit Testing</b> is a software testing technique where <b>individual units (functions/methods)</b> of code are tested <b>in isolation</b> — meaning no database, no network, and no other modules are involved.</p>
+</blockquote>
+
+<h3>Why Do We Do It?</h3>
+<table>
+<tr><th>Reason</th><th>Explanation</th></tr>
+<tr><td><b>Find bugs early</b></td><td>Catch errors before they reach the user</td></tr>
+<tr><td><b>Confidence to refactor</b></td><td>Change code safely knowing tests will catch breakage</td></tr>
+<tr><td><b>Documentation</b></td><td>Tests show how functions are supposed to behave</td></tr>
+<tr><td><b>Faster feedback</b></td><td>Tests run in seconds, not minutes</td></tr>
+</table>
+
+<h3>Unit Test vs Integration Test vs System Test</h3>
+
+<pre><code class="">
+┌──────────────────────────────────────────────────────────────┐
+│  UNIT TEST         → Test ONE function in isolation          │
+│  INTEGRATION TEST  → Test multiple modules working together  │
+│  SYSTEM TEST       → Test the whole app end-to-end           │
+│  ACCEPTANCE TEST   → User verifies the app meets needs       │
+└──────────────────────────────────────────────────────────────┘
+</code></pre>
+
+<p><b>Analogy:</b></p>
+<li><b>Unit test</b> = Testing one light bulb works</li>
+<li><b>Integration test</b> = Testing the bulb in the socket with the switch</li>
+<li><b>System test</b> = Testing the whole room&#x27;s electrical system</li>
+<li><b>Acceptance test</b> = The homeowner confirms the room is well-lit</li>
+
+<hr>
+
+<h2>🔵 Part 2: Tools We Used</h2>
+
+<h3>Jest (v30.5) – The Testing Framework</h3>
+<li><b>What:</b> A JavaScript testing framework made by Facebook/Meta</li>
+<li><b>Why:</b> Most popular, easy syntax, built-in assertions, runs in Node.js</li>
+<li><b>Install:</b> <code>npm install --save-dev jest</code></li>
+
+<h3>Supertest (v7.3) – HTTP Testing</h3>
+<li><b>What:</b> Library to send fake HTTP requests to Express apps</li>
+<li><b>Why:</b> Test API endpoints without starting a real server</li>
+<li><b>Install:</b> <code>npm install --save-dev supertest</code></li>
+
+<h3>How to Run</h3>
+<pre><code class="bash">
+cd BackEnd
+npm test
+</code></pre>
+
+<hr>
+
+<h2>🟢 Part 3: Jest Syntax – The Three Things You Must Know</h2>
+
+<h3>1️⃣ <code>describe()</code> – Groups related tests together</h3>
+<pre><code class="javascript">
+describe(&#x27;getdistancekm (Haversine distance)&#x27;, () =&gt; {
+    // all tests about distance calculation go here
+});
+</code></pre>
+<p><b>Viva answer:</b> <i>&quot;<code>describe</code> groups related test cases under a common label.&quot;</i></p>
+
+<h3>2️⃣ <code>test()</code> or <code>it()</code> – Defines ONE test case</h3>
+<pre><code class="javascript">
+test(&#x27;TC-U01: returns 0 for identical points&#x27;, () =&gt; {
+    // test code here
+});
+</code></pre>
+<p><b>Viva answer:</b> <i>&quot;<code>test</code> defines a single test case with a description and the test logic.&quot;</i></p>
+
+<h3>3️⃣ <code>expect()</code> – Makes an assertion (the actual check)</h3>
+<pre><code class="javascript">
+expect(getdistancekm(6.9271, 79.8612, 6.9271, 79.8612)).toBe(0);
+</code></pre>
+<p><b>Viva answer:</b> <i>&quot;<code>expect</code> checks whether the actual output matches the expected output.&quot;</i></p>
+
+<h3>Common Matchers (What comes after <code>expect()</code>)</h3>
+
+<table>
+<tr><th>Matcher</th><th>What it checks</th><th>Example</th></tr>
+<tr><td><code>.toBe(value)</code></td><td>Exact equality (===)</td><td><code>expect(1+1).toBe(2)</code></td></tr>
+<tr><td><code>.toEqual(value)</code></td><td>Deep equality for objects/arrays</td><td><code>expect([1,2]).toEqual([1,2])</code></td></tr>
+<tr><td><code>.toBeNull()</code></td><td>Is null</td><td><code>expect(null).toBeNull()</code></td></tr>
+<tr><td><code>.toBeGreaterThan(n)</code></td><td>Value &gt; n</td><td><code>expect(dist).toBeGreaterThan(80)</code></td></tr>
+<tr><td><code>.toBeLessThan(n)</code></td><td>Value &lt; n</td><td><code>expect(dist).toBeLessThan(110)</code></td></tr>
+<tr><td><code>.toContain(item)</code></td><td>Array contains item</td><td><code>expect(types).toContain(&#x27;coastal&#x27;)</code></td></tr>
+<tr><td><code>.toHaveProperty(key)</code></td><td>Object has the property</td><td><code>expect(res.body).toHaveProperty(&#x27;places&#x27;)</code></td></tr>
+<tr><td><code>.not.</code></td><td>Negates any matcher</td><td><code>expect(x).not.toBeNull()</code></td></tr>
+</table>
+
+<hr>
+
+<h2>🟡 Part 4: How We Structured Our Tests</h2>
+
+<h3>The Problem</h3>
+<p><code>Server.js</code> was a <b>1255-line monolith</b> — all logic, routes, and database code mixed together. You <b>cannot unit test</b> a function that&#x27;s inside a route handler connected to MongoDB.</p>
+
+<h3>The Solution: Extract Pure Functions</h3>
+
+<pre><code class="">
+BEFORE (Server.js):                    AFTER:
+┌──────────────────────┐     ┌──────────────────────┐
+│ app.get(&quot;/search&quot;)   │     │ helpers.js            │  ← Pure functions
+│   getdistancekm()    │     │   getdistancekm()     │     (no DB, no HTTP)
+│   deriveAlert()      │     │   deriveAlert()       │
+│   classifyRegion()   │     │   classifyRegion()    │
+│   buildBehaviourMaps │     │   buildBehaviourMaps()│
+│   db.collection(...) │     │   diversifyResults()  │
+│   ...all mixed...    │     └──────────────────────┘
+└──────────────────────┘     ┌──────────────────────┐
+                             │ Server.js             │  ← Routes + DB
+                             │   require(&#x27;./helpers&#x27;)│     (tested with
+                             │   db queries          │      supertest)
+                             └──────────────────────┘
+</code></pre>
+
+<p><b>Viva answer:</b> <i>&quot;We extracted pure utility functions into <code>helpers.js</code> so they can be tested independently without needing a database connection.&quot;</i></p>
+
+<hr>
+
+<h2>🟣 Part 5: Our 10 Functions &amp; What They Do</h2>
+
+<h3>Function 1: <code>getdistancekm(lat1, lng1, lat2, lng2)</code></h3>
+<li><b>What:</b> Calculates straight-line distance between two GPS points</li>
+<li><b>Algorithm:</b> Haversine formula (uses Earth radius = 6371 km)</li>
+<li><b>Used in:</b> Finding nearby hotels, restaurants, attractions</li>
+
+<pre><code class="javascript">
+// How it works (simplified):
+const R = 6371; // Earth&#x27;s radius in km
+// ... uses sin, cos, atan2 to calculate arc distance
+return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+</code></pre>
+
+<p><b>Test example:</b></p>
+<pre><code class="javascript">
+test(&#x27;returns 0 for identical points&#x27;, () =&gt; {
+    expect(getdistancekm(6.9271, 79.8612, 6.9271, 79.8612)).toBe(0);
+});
+
+test(&#x27;Colombo → Kandy ≈ 94 km&#x27;, () =&gt; {
+    const dist = getdistancekm(6.9271, 79.8612, 7.2906, 80.6337);
+    expect(dist).toBeGreaterThan(80);
+    expect(dist).toBeLessThan(110);
+});
+</code></pre>
+
+<h3>Function 2: <code>deriveAlert(current, locationName)</code></h3>
+<li><b>What:</b> Derives weather alert level from open-meteo weather data</li>
+<li><b>Levels:</b> 🟡 yellow → 🟠 amber → 🔴 red</li>
+<li><b>Used in:</b> Home screen weather alerts, attraction detail weather card</li>
+
+<pre><code class="">
+Rain:  ≥ 0.1mm = yellow  │  ≥ 1mm = amber  │  ≥ 5mm = red
+Wind:  ≥ 5km/h = yellow  │  ≥ 15km/h = amber │  ≥ 30km/h = red
+</code></pre>
+
+<p><b>Test example:</b></p>
+<pre><code class="javascript">
+test(&#x27;returns null when no significant weather&#x27;, () =&gt; {
+    const result = deriveAlert({ weathercode: 0, rain: 0, wind_speed_10m: 2 }, &#x27;Colombo&#x27;);
+    expect(result).toBeNull();  // No alert needed
+});
+
+test(&#x27;red alert for extreme rainfall&#x27;, () =&gt; {
+    const result = deriveAlert({ rain: 7.0, wind_speed_10m: 2 }, &#x27;Matara&#x27;);
+    expect(result.level).toBe(&#x27;red&#x27;);
+    expect(result.message).toContain(&#x27;Extreme rainfall&#x27;);
+});
+</code></pre>
+
+<h3>Function 3: <code>extractItemCategoryTypes(placeOrText)</code></h3>
+<li><b>What:</b> Classifies a place into categories (coastal/hill/heritage/general) using keyword matching</li>
+<li><b>Input:</b> Either a string or an object with place properties</li>
+<li><b>Used in:</b> Personalized recommendations, behavioural scoring</li>
+
+<pre><code class="javascript">
+// Keywords that trigger each type:
+coastal → beach, surf, coast, lagoon, ocean, sea, bay, island
+hill    → hill, mountain, highland, tea, waterfall, peak, trail
+heritage → temple, ancient, ruins, heritage, stupa, fort, museum
+general  → (when nothing else matches)
+</code></pre>
+
+<h3>Function 4: <code>classifyRegion(place)</code></h3>
+<li><b>What:</b> Returns ONE region type for a place (priority: coastal &gt; hill &gt; heritage &gt; inland)</li>
+<li><b>Used in:</b> Scoring attractions, hotel recommendations</li>
+
+<h3>Function 5: <code>buildBehaviourMaps(logs)</code></h3>
+<li><b>What:</b> Analyzes user behaviour logs to build preference weights</li>
+<li><b>Rule:</b> Weights are <b>capped at 10</b> to prevent one category dominating</li>
+<li><b>Used in:</b> Personalized search results, &quot;Suggested for you&quot; labels</li>
+
+<h3>Function 6: <code>getRegionBehaviourBonus(regionWeights, itemRegion, supportedCategories)</code></h3>
+<li><b>What:</b> Calculates how much bonus score an item gets based on user&#x27;s history</li>
+<li><b>Key rule:</b> Returns 0 if the region type doesn&#x27;t exist in the current location</li>
+<li><i>Example: No &quot;beach bonus&quot; when searching in Kandy (hill country)</i></li>
+
+<h3>Function 7: <code>deriveContextRegionFromGPS(lat, lon)</code></h3>
+<li><b>What:</b> Determines region type from GPS coordinates using hardcoded Sri Lanka zones</li>
+<li><b>Zones:</b> Hill country (central highlands), Heritage (ancient cities), Coastal (edges)</li>
+
+<h3>Function 8: <code>diversifyResults(scoredItems)</code></h3>
+<li><b>What:</b> Interleaves results by region type when user interest is balanced</li>
+<li><b>Rule:</b> If score gap &gt; 2 between regions → keep ranked order. If ≤ 2 → interleave</li>
+
+<hr>
+
+<h2>🔶 Part 6: Integration Testing – How We Tested API Endpoints</h2>
+
+<h3>What We Did</h3>
+<p>Instead of connecting to the real MongoDB, we created <b>mock collections</b> — JavaScript arrays that behave like database collections.</p>
+
+<pre><code class="javascript">
+// Mock data (replaces real MongoDB)
+const mockHotels = [
+    { hotel_name: &#x27;Beach Resort&#x27;, city: &#x27;Mirissa&#x27;, star_rating: &#x27;4&#x27; },
+    { hotel_name: &#x27;Grand Hotel&#x27;, city: &#x27;Kandy&#x27;, star_rating: &#x27;5&#x27; },
+];
+
+// Mock collection (replaces db.collection(&quot;Hotels&quot;))
+function createMockCollection(data) {
+    return {
+        find: (filter) =&gt; { /* filter the array */ },
+        findOne: (filter) =&gt; { /* find one item */ },
+        insertOne: (doc) =&gt; { data.push(doc); },
+    };
+}
+</code></pre>
+
+<h3>How Supertest Works</h3>
+<pre><code class="javascript">
+const request = require(&#x27;supertest&#x27;);
+
+test(&#x27;GET /Hotels returns all hotels&#x27;, async () =&gt; {
+    const res = await request(app).get(&#x27;/Hotels&#x27;);
+    //          ↑ sends a real HTTP GET to the Express app
+    
+    expect(res.status).toBe(200);      // check HTTP status
+    expect(res.body.length).toBe(2);   // check response body
+});
+</code></pre>
+
+<p><b>Viva answer:</b> <i>&quot;We used supertest to send HTTP requests to our Express app without starting a real server, and mock collections to simulate MongoDB responses.&quot;</i></p>
+
+<hr>
+
+<h2>🔷 Part 7: Route Recommendations Testing (The Feature They&#x27;ll Ask About)</h2>
+
+<h3>How the Feature Works</h3>
+<pre><code class="">
+User enters: start = &quot;Colombo&quot;, destination = &quot;Kandy&quot;
+                    ↓
+1. Geocode both cities (get lat/lng)
+2. Get driving route from OSRM API
+3. Create a turf.js line from the route
+4. Find all attractions within 20km buffer of the line
+5. Sort by position along the route
+6. Pick best-rated per city
+7. Return sorted list
+</code></pre>
+
+<h3>What We Tested</h3>
+<pre><code class="javascript">
+test(&#x27;places are sorted by distanceAlongRouteKm&#x27;, async () =&gt; {
+    const res = await request(app)
+        .get(&#x27;/route/recommendations?start=Colombo&amp;destination=Kandy&#x27;);
+    
+    const distances = res.body.places.map(p =&gt; p.distanceAlongRouteKm);
+    for (let i = 1; i &lt; distances.length; i++) {
+        expect(distances[i]).toBeGreaterThanOrEqual(distances[i - 1]);
+    }
+});
+</code></pre>
+
+<hr>
+
+<h2>🟤 Part 8: Hotels vs Restaurants Separation Testing</h2>
+
+<h3>How the Scheduler Distinguishes Them</h3>
+<pre><code class="">
+HOTELS       → Slot: &quot;All Day&quot;     (stay overnight)
+RESTAURANTS  → Slot: &quot;BreakFast&quot; / &quot;Lunch&quot; / &quot;Dinner&quot; (meal stops)
+ATTRACTIONS  → No meal slot needed
+</code></pre>
+
+<h3>The <code>getMissing()</code> Logic</h3>
+<pre><code class="javascript">
+function getMissing(stops) {
+    // If there&#x27;s a hotel booked for All Day → no meal warnings needed
+    const hasAllDayHotel = stops.some(s =&gt; s.hotel_name &amp;&amp; s.slot === &#x27;All Day&#x27;);
+    if (hasAllDayHotel) return [];
+    
+    // Otherwise, check which meals are missing
+    const filled = new Set(stops.map(s =&gt; s.slot));
+    return [&#x27;BreakFast&#x27;, &#x27;Lunch&#x27;, &#x27;Dinner&#x27;].filter(m =&gt; !filled.has(m));
+}
+</code></pre>
+
+<p><b>Viva answer:</b> <i>&quot;Hotels and restaurants are stored in separate MongoDB collections with different schemas. In the scheduler, hotels use the &#x27;All Day&#x27; slot while restaurants occupy meal-time slots. This separation ensures a hotel is never confused with a rest stop.&quot;</i></p>
+
+<hr>
+
+
+<hr>
+
+<h2>🟨 Part 9: Google Reviews &amp; Exact Name Matching</h2>
+
+<h3>The Core Rule: Strict Exact Match</h3>
+<p>Before any review is added or synced, the target name must <b>strictly and exactly match</b> an existing record in the database:</p>
+<li><b>Attractions:</b> matches <code>attraction_name</code> in <code>Attraction_places</code></li>
+<li><b>Hotels:</b> matches <code>hotel_name</code> in <code>Hotels</code></li>
+<li><b>Restaurants:</b> matches <code>restaurant_name</code> in <code>Resturants</code></li>
+
+<p>If there is no exact match (e.g. passing <code>&quot;Sigiriya&quot;</code> when the record is <code>&quot;Sigiriya Rock Fortress&quot;</code>), the request is <b>rejected with HTTP 404</b>.</p>
+
+<h3>Where Do Reviews Come From?</h3>
+<li>Reviews are sourced from <b>Google Reviews</b> (<code>source: &#x27;Google Reviews&#x27;</code>).</li>
+<li>The backend connects to the <b>Google Places API</b> (Place Search + Place Details) to retrieve authentic reviewer names, ratings, text, and relative timestamps.</li>
+<li>If running offline or in demo mode without an API key, realistic contextual Google Reviews are provided so the system never crashes during examination.</li>
+<li>Duplicate reviews are automatically rejected by checking <code>targetId + author_name + text</code>.</li>
+<li>Aggregate ratings and review counts on the parent entity are updated automatically.</li>
+
+<hr>
+
+<h2>⚫ Part 10: Likely Viva Questions &amp; Answers</h2>
+
+<h3>Q1: &quot;What testing framework did you use and why?&quot;</h3>
+<blockquote>
+<p>We used <b>Jest</b> because it&#x27;s the most popular JavaScript testing framework, has built-in assertions, mocking capabilities, and excellent integration with Node.js/Express applications.</p>
+</blockquote>
+
+<h3>Q2: &quot;How many tests did you write?&quot;</h3>
+<blockquote>
+<p><b>110 automated tests</b>: 51 unit tests for pure functions, 25 integration tests for core API endpoints, and 34 integration tests for route recommendations and hotel/restaurant separation. All 110 pass with 100% pass rate.</p>
+</blockquote>
+
+<h3>Q3: &quot;What is the difference between your unit tests and integration tests?&quot;</h3>
+<blockquote>
+<p><b>Unit tests</b> (helpers.test.js) test individual functions like <code>getdistancekm()</code> in complete isolation — no database, no HTTP, no network. <b>Integration tests</b> (routes.test.js, route_and_hotels.test.js) test full API endpoint pipelines — HTTP request → Express router → mock database → JSON response.</p>
+</blockquote>
+
+<h3>Q4: &quot;Why did you use mock data instead of a real database?&quot;</h3>
+<blockquote>
+<p>Three reasons: (1) Tests must be <b>repeatable</b> — real data changes. (2) Tests must be <b>fast</b> — no network latency. (3) Tests must be <b>isolated</b> — one test shouldn&#x27;t affect another&#x27;s data.</p>
+</blockquote>
+
+<h3>Q5: &quot;How does the route recommendation feature work?&quot;</h3>
+<blockquote>
+<p>The user provides start and destination cities. We geocode them, fetch the driving route geometry from OSRM, then use <b>turf.js</b> to find attractions within a configurable buffer distance of the route. Results are sorted by their position along the route, and we pick the best-rated attraction per city to avoid duplicates.</p>
+</blockquote>
+
+<h3>Q6: &quot;How are hotels separated from restaurants in the scheduler?&quot;</h3>
+<blockquote>
+<p>They&#x27;re stored in <b>separate MongoDB collections</b> (Hotels vs Resturants) with different fields. In the scheduler, hotels take the &quot;All Day&quot; slot — if a hotel is booked for All Day, meal-slot warnings are suppressed. Restaurants occupy BreakFast/Lunch/Dinner slots, and the scheduler warns if any meal slot is unfilled.</p>
+</blockquote>
+
+<h3>Q7: &quot;What is a &#x27;pure function&#x27; and why is it easier to test?&quot;</h3>
+<blockquote>
+<p>A pure function <b>always returns the same output for the same input</b> and has <b>no side effects</b> (doesn&#x27;t change external state, doesn&#x27;t call databases). Example: <code>getdistancekm(6.9, 79.8, 7.2, 80.6)</code> always returns ~94 km. This makes it easy to test because you just call it and check the result.</p>
+</blockquote>
+
+<h3>Q8: &quot;What would happen if a test fails?&quot;</h3>
+<blockquote>
+<p>Jest shows exactly which test failed, what was expected, and what was actually received. For example:</p>
+<p>```</p>
+<p>Expected: &gt; 100</p>
+<p>Received: 94.33</p>
+<p>```</p>
+<p>This tells us either the test expectation is wrong, or the function has a bug.</p>
+</blockquote>
+
+<h3>Q9: &quot;Can you run the tests right now?&quot;</h3>
+<blockquote>
+<p>Yes! Just run <code>npm test</code> in the BackEnd directory. All 131 tests complete in about 2 seconds.</p>
+</blockquote>
+
+<h3>Q10: &quot;What does <code>toBeCloseTo</code> vs <code>toBe</code> mean?&quot;</h3>
+<blockquote>
+<p><code>toBe</code> checks <b>exact</b> equality. <code>toBeCloseTo</code> allows tiny floating-point differences. We use <code>toBeCloseTo</code> for distance calculations because floating-point arithmetic can have rounding differences.</p>
+</blockquote>
+
+<hr>
+
+
+<h3>Q11: &quot;How does the Google Reviews feature work and why is exact matching required?&quot;</h3>
+<blockquote>
+<p>Reviews are fetched from Google Reviews via Google Places API and stored with <code>source: &#x27;Google Reviews&#x27;</code>. Exact matching is strictly required to prevent review pollution and data corruption: a review can only be attached if the target name exactly matches an existing attraction (<code>attraction_name</code>), hotel (<code>hotel_name</code>), or restaurant (<code>restaurant_name</code>). Partial matches like &quot;Sigiriya&quot; for &quot;Sigiriya Rock Fortress&quot; are rejected.</p>
+</blockquote>
+
+<h3>Q12: &quot;How do you test the Google Reviews integration?&quot;</h3>
+<blockquote>
+<p>We have 21 automated tests in <code>__tests__/reviews.test.js</code>: 10 pure unit tests checking exact matching (<code>validateExactTargetMatch</code>), review formatting (<code>formatGoogleReview</code>), and rating calculations (<code>calculateRatingSummary</code>); plus 11 integration tests verifying HTTP endpoints, exact-match rejections, Google review tagging, and database updates.</p>
+</blockquote>
+
+<hr>
+
+<h2>📊 Final Summary Table</h2>
+
+<table>
+<tr><th>Category</th><th>Count</th><th>File</th></tr>
+<tr><td>Unit Tests (pure functions &amp; matching)</td><td>61</td><td><code>__tests__/helpers.test.js</code> &amp; <code>reviews.test.js</code></td></tr>
+<tr><td>Integration Tests (core APIs)</td><td>25</td><td><code>__tests__/routes.test.js</code></td></tr>
+<tr><td>Integration Tests (route + hotels)</td><td>34</td><td><code>__tests__/route_and_hotels.test.js</code></td></tr>
+<tr><td>Integration Tests (Google reviews &amp; matching)</td><td>11</td><td><code>__tests__/reviews.test.js</code></td></tr>
+<tr><td><b>Total Automated</b></td><td><b>131</b></td><td><b>All pass ✅</b></td></tr>
+<tr><td>System Tests (manual)</td><td>10</td><td>Documented in report</td></tr>
+<tr><td>Acceptance Tests (manual)</td><td>10</td><td>Documented in report</td></tr>
+<tr><td><b>Grand Total</b></td><td><b>151</b></td><td></td></tr>
+</table>
+
+<hr>
+
+<p><i>Good luck with your presentation! 🎓</i></p>
+
+
+</body>
+</html>

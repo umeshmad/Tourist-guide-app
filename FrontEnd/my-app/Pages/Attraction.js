@@ -92,10 +92,18 @@ const AttractionCard = React.memo(({
                                 <Text className="text-white text-xs font-bold">{item.famous_or_hidden_gem}</Text>
                             </View>
                         ) : null}
-                        {/* Rating*/}
-                        <View className="absolute top-3 right-3 bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5" style={{ elevation: isDark ? 0 : 4 }}>
+                        {/* Rating - Click to view Google Reviews in Google Maps */}
+                        <TouchableOpacity
+                            onPress={(e) => {
+                                e.stopPropagation?.();
+                                openGoogleReviews(item.attraction_name, item.city, item.latitude, item.longitude);
+                            }}
+                            activeOpacity={0.7}
+                            className="absolute top-3 right-3 bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5 z-20"
+                            style={{ elevation: isDark ? 0 : 4 }}
+                        >
                             <Text className="text-amber-500 font-extrabold text-sm">★ {item.rating}</Text>
-                        </View>
+                        </TouchableOpacity>
                     </View>
 
                     <View className="px-4 py-3 flex-row items-center justify-between">
@@ -129,11 +137,15 @@ const AttractionCard = React.memo(({
                         <View className="flex-row justify-between items-start">
                             <View className="flex-1 pr-2">
                                 <Text className="text-xl text-black dark:text-white font-bold">{item.attraction_name}</Text>
-                                <View className="flex-row items-center mt-5">
+                                <TouchableOpacity
+                                    onPress={() => openGoogleReviews(item.attraction_name, item.city, item.latitude, item.longitude)}
+                                    activeOpacity={0.7}
+                                    className="flex-row items-center mt-5 self-start"
+                                >
                                     <Image source={star} className="h-4 w-4" style={{ width: 16, height: 16 }} />
                                     <Text className="text-l font-medium text-black dark:text-white pl-2">{item.rating}</Text>
                                     <Text className="text-xs text-gray-400 pl-2">({item.num_reviews} reviews)</Text>
-                                </View>
+                                </TouchableOpacity>
                             </View>
                             <View className="items-end">
                                 {/* Save / Heart Button */}
@@ -177,35 +189,31 @@ const AttractionCard = React.memo(({
                         {/* Place-Specific Weather Alert */}
                         {item.weatherInfo?.alert && (
                             <View
-                                className={`flex-row items-start rounded-xl p-3 mt-3 ${
-                                    item.weatherInfo.alert.level === 'red'
-                                        ? 'bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700'
-                                        : item.weatherInfo.alert.level === 'amber'
+                                className={`flex-row items-start rounded-xl p-3 mt-3 ${item.weatherInfo.alert.level === 'red'
+                                    ? 'bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700'
+                                    : item.weatherInfo.alert.level === 'amber'
                                         ? 'bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700'
                                         : 'bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-700'
-                                }`}
+                                    }`}
                             >
-                                <View className={`rounded-full px-2 py-0.5 mr-2 mt-0.5 ${
-                                    item.weatherInfo.alert.level === 'red' ? 'bg-red-500' :
+                                <View className={`rounded-full px-2 py-0.5 mr-2 mt-0.5 ${item.weatherInfo.alert.level === 'red' ? 'bg-red-500' :
                                     item.weatherInfo.alert.level === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'
-                                }`}>
+                                    }`}>
                                     <Text className="text-white text-[9px] font-bold uppercase">
                                         {item.weatherInfo.alert.level}
                                     </Text>
                                 </View>
                                 <View className="flex-1">
-                                    <Text className={`text-xs font-bold ${
-                                        item.weatherInfo.alert.level === 'red' ? 'text-red-700 dark:text-red-400' :
+                                    <Text className={`text-xs font-bold ${item.weatherInfo.alert.level === 'red' ? 'text-red-700 dark:text-red-400' :
                                         item.weatherInfo.alert.level === 'amber' ? 'text-amber-700 dark:text-amber-400' :
-                                        'text-yellow-700 dark:text-yellow-400'
-                                    }`}>
+                                            'text-yellow-700 dark:text-yellow-400'
+                                        }`}>
                                         ⚠ Weather Advisory
                                     </Text>
-                                    <Text className={`text-[11px] mt-0.5 leading-4 ${
-                                        item.weatherInfo.alert.level === 'red' ? 'text-red-600 dark:text-red-500' :
+                                    <Text className={`text-[11px] mt-0.5 leading-4 ${item.weatherInfo.alert.level === 'red' ? 'text-red-600 dark:text-red-500' :
                                         item.weatherInfo.alert.level === 'amber' ? 'text-amber-600 dark:text-amber-500' :
-                                        'text-yellow-600 dark:text-yellow-500'
-                                    }`}>
+                                            'text-yellow-600 dark:text-yellow-500'
+                                        }`}>
                                         {item.weatherInfo.alert.message}
                                     </Text>
                                     <Text className="text-gray-400 dark:text-gray-500 text-[10px] mt-1">

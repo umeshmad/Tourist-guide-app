@@ -22,6 +22,7 @@ import crisis from '../assets/crisis.png';
 import moneyExchange from '../assets/moneyExchange.png';
 import Camara from '../assets/wireless.png';
 import BASE_URL from '../config';
+import { openGoogleReviews } from '../utils/reviewUtils';
 
 
 // Real place
@@ -394,9 +395,13 @@ export default function Home() {
                       <Text className="text-base font-bold text-gray-900 dark:text-white">{item.attraction_name}</Text>
                       <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">{item.city}, {item.province}</Text>
                     </View>
-                    <View className={`${ratingBg} px-2 py-1 rounded-lg`}>
+                    <TouchableOpacity 
+                      onPress={() => openGoogleReviews(item.attraction_name, item.city)}
+                      activeOpacity={0.7}
+                      className={`${ratingBg} px-2 py-1 rounded-lg`}
+                    >
                       <Text className={`${ratingText} text-xs font-bold`}>{item.rating} ★</Text>
-                    </View>
+                    </TouchableOpacity>
                   </View>
                 );
               })}

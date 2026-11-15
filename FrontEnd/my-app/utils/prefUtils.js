@@ -1,10 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BASE_URL from '../config';
 
-/**
- * Read the logged-in user's email from AsyncStorage.
- * Returns null if no user is logged in.
- */
 export async function getUserEmail() {
   try {
     return await AsyncStorage.getItem('userEmail');
@@ -14,8 +10,6 @@ export async function getUserEmail() {
 }
 
 /**
- * Fire-and-forget behaviour logger.
- * Call this whenever a user taps on an attraction, hotel, or restaurant.
  *
  * @param {string} email - user email
  * @param {object} item  - the place/hotel/restaurant object
@@ -47,6 +41,6 @@ export function logBehaviour(email, item, itemType = 'attraction') {
       itemProvince
     }),
   }).catch(() => {
-    // Silently ignore — behaviour logging should never block the user
+    // Silently ignoRE
   });
 }
