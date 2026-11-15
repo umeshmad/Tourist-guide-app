@@ -1,5 +1,5 @@
 import "../global.css";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Text, View, Image, ScrollView, TouchableOpacity, Alert, Linking, TextInput } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
@@ -21,19 +21,37 @@ import SinhalaTamilNewYear from '../assets/SinhalaTamilNewYear.jpg';
 import KatharagamaFestival from '../assets/KatharagamaFestival.jpg';
 import Camara from '../assets/wireless.png';
 import BASE_URL from "../config";
+import { openGoogleReviews, subscribeRatingUpdate } from '../utils/reviewUtils';
+
 const RECOMMENDED = [
     {
         name: "Browns Beach",
-        desc: "A stunning coastline with golden sands and clear waters, perfect for relaxing and swimming.",
+        city: "Negombo",
+        lat: 7.2294,
+        lng: 79.8406,
+        category: "Beach & Coastal",
+        desc: "A stunning golden coastline with warm waters and vibrant atmosphere. Perfect for relaxing, beach walks, sunset views, and swimming along the Negombo shore.",
         dist: "0.5 Km away",
-        score: "4.8",
+        score: "4.3",
+        reviews: "321",
+        bestTime: "December – April",
+        activities: ["Sunset Watching", "Beach Walks", "Swimming & Sunbathing", "Fresh Seafood Dining"],
+        tips: "Visit during late afternoon to catch breathtaking golden sunsets. Local vendors offer fresh king coconut and seafood snacks along the promenade.",
         uri: "https://res.cloudinary.com/dojoopvkn/image/upload/v1780993591/photo%20spots/Mirissa%20Beach.jpg",
     },
     {
         name: "Negombo Fort",
-        desc: "Explore the historic ruins and learn about the Dutch colonial period in Sri Lanka.",
+        city: "Negombo",
+        lat: 7.2116,
+        lng: 79.8378,
+        category: "Historical & Heritage",
+        desc: "Historic remnants of a 17th-century colonial fortress built by the Portuguese and later reconstructed by the Dutch, reflecting the island's maritime heritage.",
         dist: "1.2 Km away",
-        score: "4.5",
+        score: "4.3",
+        reviews: "797",
+        bestTime: "Year-round (mornings recommended)",
+        activities: ["Colonial Heritage Walk", "Historic Photography", "Architecture Exploration"],
+        tips: "A peaceful morning walk lets you explore the historic stonework and gateway arches before midday heat. Located near the Negombo lagoon and fish market.",
         uri: "https://res.cloudinary.com/dojoopvkn/image/upload/v1780994134/photo%20spots/Nine%20Arch%20Bridge.jpg",
     },
 ];
@@ -137,6 +155,23 @@ export default function Explore() {
     const [routePlaces, setRoutePlaces] = useState([]);
     const [searched, setSearched] = useState(false);
     const [Loading, setLoading]=useState(false);
+    const [expandedRecIndex, setExpandedRecIndex] = useState(null);
+
+    // Live sync card rating when Google reviews load
+    useEffect(() => {
+        const unsubscribe = subscribeRatingUpdate((placeName, newRating) => {
+            if (!placeName || newRating == null) return;
+            const pLower = placeName.toLowerCase();
+            setRoutePlaces(prev => prev.map(p => {
+                const curLower = (p.name || '').toLowerCase();
+                if (curLower.includes(pLower) || pLower.includes(curLower)) {
+                    return { ...p, score: String(Number(newRating).toFixed(1)) };
+                }
+                return p;
+            }));
+        });
+        return () => unsubscribe();
+    }, []);
 
     const handleSearch = async() => {
         if(!start.trim()||!destination.trim()){
@@ -156,6 +191,9 @@ export default function Explore() {
             }
             const mapped = data.places.map((place) => ({
                 name: place.attraction_name,
+                city: place.city || "",
+                lat: place.latitude,
+                lng: place.longitude,
                 type: place.category || "Attraction",
                 desc: place.description || "A great stop along your route.",
                 score: place.rating ? String(place.rating) : "4.5",
@@ -429,16 +467,21 @@ export default function Explore() {
                                     <View key={i} className="bg-white dark:bg-gray-800 border border-slate-100 dark:border-gray-700 rounded-3xl overflow-hidden mb-4 shadow-sm" style={{ elevation: isDark ? 0 : 2 }}>
                                         {/* Card Cover */}
                                         <View className="relative h-44 w-full bg-slate-100 dark:bg-gray-700">
-                                            <Image source={{ uri: place.image }} className="w-full h-full" resizeMode="cover" />
+                                            <Image source={{ uri: place.image }} className="w-full h-full" style={{ width: '100%', height: '100%' }} resizeMode="cover" />
 
                                             {/* Top badges */}
                                             <View className="absolute top-3 left-3 bg-slate-900/75 rounded-full px-3 py-1">
                                                 <Text className="text-white text-[11px] font-bold">{place.type}</Text>
                                             </View>
-                                            <View className="absolute top-3 right-3 bg-white dark:bg-gray-800 rounded-xl px-2.5 py-1 flex-row items-center shadow-sm border border-gray-100 dark:border-gray-700">
+                                            <TouchableOpacity 
+                                                onPress={() => openGoogleReviews(place.name, place.city, place.lat, place.lng)}
+                                                activeOpacity={0.7}
+                                                className="absolute top-3 right-3 bg-white dark:bg-gray-800 rounded-xl px-2.5 py-1 flex-row items-center border border-gray-100 dark:border-gray-700"
+                                                style={{ elevation: isDark ? 0 : 2 }}
+                                            >
                                                 <Image source={star} className="w-3 h-3 mr-1" resizeMode="contain" />
                                                 <Text className="text-amber-500 font-extrabold text-xs">{place.score}</Text>
-                                            </View>
+                                            </TouchableOpacity>
                                         </View>
 
                                         {/* Content info */}
@@ -462,30 +505,171 @@ export default function Explore() {
                     </View>
 
                     <View className="px-5 mt-3">
-                        {RECOMMENDED.map((item, i) => (
-                            <View key={i} className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl overflow-hidden mb-4" style={{ elevation: isDark ? 0 : 4 }}>
-                                <Image source={{ uri: item.uri }} className="w-full h-44" resizeMode="cover" />
-                                <View className="p-4">
-                                    <View className="flex-row justify-between items-center mb-1.5">
-                                        <Text className="font-bold text-gray-900 dark:text-white text-lg">{item.name}</Text>
-                                        <View style={{ backgroundColor: isDark ? '#1E3A8A40' : '#EFF6FF', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 10, flexDirection: 'row', alignItems: 'center' }}>
-                                            <Image source={star} style={{ width: 11, height: 11, marginRight: 4 }} resizeMode="contain" />
-                                            <Text style={{ color: isDark ? '#60A5FA' : '#1D4ED8', fontWeight: '700', fontSize: 11 }}>{item.score}</Text>
+                        {RECOMMENDED.map((item, i) => {
+                            const isExpanded = expandedRecIndex === i;
+
+                            if (isExpanded) {
+                                return (
+                                    <View key={i} className="bg-white dark:bg-gray-800 border-2 border-blue-500 rounded-3xl overflow-hidden mb-5" style={{ elevation: isDark ? 0 : 4 }}>
+                                        {/* Expanded Image Cover */}
+                                        <View className="relative w-full h-52 bg-gray-200 dark:bg-gray-700">
+                                            <Image source={{ uri: item.uri }} className="w-full h-full" style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                                            <View className="absolute inset-0 bg-black" style={{ opacity: 0.35 }} />
+
+                                            {/* Category Tag */}
+                                            <View className="absolute top-3 left-3 bg-blue-600 rounded-full px-3 py-1">
+                                                <Text className="text-white text-xs font-bold">{item.category}</Text>
+                                            </View>
+
+                                            {/* Top Right Actions: Rating Badge & Close Button */}
+                                            <View className="absolute top-3 right-3 flex-row items-center">
+                                                <TouchableOpacity
+                                                    onPress={() => openGoogleReviews(item.name, item.city, item.lat, item.lng)}
+                                                    activeOpacity={0.8}
+                                                    className="bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5 flex-row items-center border border-gray-100 dark:border-gray-700 mr-2"
+                                                    style={{ elevation: isDark ? 0 : 3 }}
+                                                >
+                                                    <Image source={star} style={{ width: 13, height: 13, marginRight: 4 }} resizeMode="contain" />
+                                                    <Text className="text-amber-500 font-extrabold text-sm">{item.score} ★</Text>
+                                                </TouchableOpacity>
+
+                                                <TouchableOpacity
+                                                    onPress={() => setExpandedRecIndex(null)}
+                                                    activeOpacity={0.7}
+                                                    className="w-8 h-8 rounded-full bg-black/60 items-center justify-center border border-white/20"
+                                                >
+                                                    <Text className="text-white font-bold text-sm">✕</Text>
+                                                </TouchableOpacity>
+                                            </View>
+
+                                            {/* Bottom overlay title */}
+                                            <View className="absolute bottom-3 left-4 right-4">
+                                                <Text className="text-white text-xl font-extrabold">{item.name}</Text>
+                                                <Text className="text-white text-xs font-medium mt-0.5" style={{ opacity: 0.85 }}>{item.city}, Sri Lanka • {item.dist}</Text>
+                                            </View>
+                                        </View>
+
+                                        {/* Expanded Content Body */}
+                                        <View className="p-4">
+                                            {/* Google Reviews Clickable Row */}
+                                            <TouchableOpacity
+                                                onPress={() => openGoogleReviews(item.name, item.city, item.lat, item.lng)}
+                                                activeOpacity={0.7}
+                                                className="bg-amber-50 dark:bg-gray-700 border border-amber-200 dark:border-amber-600 rounded-2xl p-3 mb-3 flex-row items-center justify-between"
+                                            >
+                                                <View className="flex-row items-center flex-1">
+                                                    <View className="bg-amber-500 rounded-xl p-2 mr-3">
+                                                        <Image source={star} style={{ width: 14, height: 14, tintColor: 'white' }} resizeMode="contain" />
+                                                    </View>
+                                                    <View className="flex-1">
+                                                        <View className="flex-row items-center">
+                                                            <Text className="text-amber-600 dark:text-amber-400 font-extrabold text-sm mr-1.5">{item.score}</Text>
+                                                            <Text className="text-amber-500 text-xs">★★★★★</Text>
+                                                        </View>
+                                                        <Text className="text-gray-500 dark:text-gray-400 text-[11px] font-medium mt-0.5">
+                                                            {item.reviews ? `${item.reviews} reviews on Google` : 'Read Google Reviews'}
+                                                        </Text>
+                                                    </View>
+                                                </View>
+                                                <View className="bg-amber-500 rounded-xl px-2.5 py-1.5">
+                                                    <Text className="text-white text-xs font-bold">Reviews ➔</Text>
+                                                </View>
+                                            </TouchableOpacity>
+
+                                            {/* Description */}
+                                            <View className="mb-3">
+                                                <Text className="text-gray-900 dark:text-white font-bold text-xs mb-1">About</Text>
+                                                <Text className="text-gray-600 dark:text-gray-300 text-xs leading-5">{item.desc}</Text>
+                                            </View>
+
+                                            {/* Highlights */}
+                                            {item.activities && item.activities.length > 0 && (
+                                                <View className="mb-3">
+                                                    <Text className="text-gray-900 dark:text-white font-bold text-xs mb-1.5">Highlights</Text>
+                                                    <View className="flex-row flex-wrap gap-1.5">
+                                                        {item.activities.map((act, actIdx) => (
+                                                            <View key={actIdx} className="bg-blue-50 dark:bg-gray-700 border border-blue-100 dark:border-gray-600 rounded-xl px-2.5 py-1">
+                                                                <Text className="text-blue-600 dark:text-blue-400 text-[11px] font-semibold">{act}</Text>
+                                                            </View>
+                                                        ))}
+                                                    </View>
+                                                </View>
+                                            )}
+
+                                            {/* Tips */}
+                                            {item.tips ? (
+                                                <View className="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 mb-3 border border-gray-100 dark:border-gray-600">
+                                                    <Text className="text-gray-900 dark:text-white font-bold text-xs mb-1">💡 Traveler Tip</Text>
+                                                    <Text className="text-gray-500 dark:text-gray-400 text-[11px] leading-4">{item.tips}</Text>
+                                                </View>
+                                            ) : null}
+
+                                            {/* Best Season */}
+                                            {item.bestTime ? (
+                                                <View className="flex-row items-center mb-3">
+                                                    <Text className="text-gray-400 text-xs">Best Season: </Text>
+                                                    <Text className="text-gray-700 dark:text-gray-200 text-xs font-bold">{item.bestTime}</Text>
+                                                </View>
+                                            ) : null}
+
+                                            {/* Action buttons */}
+                                            <View className="flex-row gap-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                                                <TouchableOpacity
+                                                    onPress={() => openGoogleReviews(item.name, item.city, item.lat, item.lng)}
+                                                    className="flex-1 bg-amber-500 rounded-xl py-2.5 justify-center items-center"
+                                                    activeOpacity={0.8}
+                                                >
+                                                    <Text className="text-white text-xs font-bold">★ Google Reviews</Text>
+                                                </TouchableOpacity>
+
+                                                <TouchableOpacity
+                                                    onPress={() => setExpandedRecIndex(null)}
+                                                    className="flex-1 bg-gray-100 dark:bg-gray-700 rounded-xl py-2.5 justify-center items-center"
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold">▲ Collapse</Text>
+                                                </TouchableOpacity>
+                                            </View>
                                         </View>
                                     </View>
-                                    <Text className="text-gray-400 dark:text-gray-500 text-xs mb-3 leading-4">{item.desc}</Text>
-                                    <View className="flex-row justify-between items-center">
-                                        <Text className="font-medium text-gray-500 dark:text-gray-400 text-xs">{item.dist}</Text>
-                                        <TouchableOpacity
-                                            onPress={() => Alert.alert("Clicked!")}
-                                            className="bg-blue-500 rounded-xl py-2 px-5"
-                                        >
-                                            <Text className="text-white text-xs font-bold">View</Text>
-                                        </TouchableOpacity>
+                                );
+                            }
+
+                            // Collapsed Card
+                            return (
+                                <View key={i} className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl overflow-hidden mb-4" style={{ elevation: isDark ? 0 : 3 }}>
+                                    <TouchableOpacity activeOpacity={0.9} onPress={() => setExpandedRecIndex(i)}>
+                                        <Image source={{ uri: item.uri }} className="w-full h-44" style={{ width: '100%', height: 176 }} resizeMode="cover" />
+                                    </TouchableOpacity>
+                                    <View className="p-4">
+                                        <View className="flex-row justify-between items-center mb-1.5">
+                                            <Text className="font-bold text-gray-900 dark:text-white text-lg flex-1 mr-2">{item.name}</Text>
+                                            
+                                            {/* Clickable Rating Badge */}
+                                            <TouchableOpacity 
+                                                onPress={() => openGoogleReviews(item.name, item.city, item.lat, item.lng)}
+                                                activeOpacity={0.7}
+                                                style={{ backgroundColor: isDark ? '#1E3A8A40' : '#EFF6FF', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 10, flexDirection: 'row', alignItems: 'center' }}
+                                            >
+                                                <Image source={star} style={{ width: 11, height: 11, marginRight: 4 }} resizeMode="contain" />
+                                                <Text style={{ color: isDark ? '#60A5FA' : '#1D4ED8', fontWeight: '700', fontSize: 11 }}>{item.score} ★</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                        <Text className="text-gray-400 dark:text-gray-500 text-xs mb-3 leading-4">{item.desc}</Text>
+                                        <View className="flex-row justify-between items-center">
+                                            <Text className="font-medium text-gray-500 dark:text-gray-400 text-xs">{item.dist}</Text>
+                                            <TouchableOpacity
+                                                onPress={() => setExpandedRecIndex(i)}
+                                                className="bg-blue-500 rounded-xl py-2 px-5"
+                                                activeOpacity={0.8}
+                                            >
+                                                <Text className="text-white text-xs font-bold">View ▼</Text>
+                                            </TouchableOpacity>
+                                        </View>
                                     </View>
                                 </View>
-                            </View>
-                        ))}
+                            );
+                        })}
                     </View>
 
                 </ScrollView>

@@ -203,7 +203,7 @@ export default function PhotoSpots() {
                   className="h-44 w-60 rounded-2xl overflow-hidden mr-4 border border-gray-100 dark:border-gray-700"
                   style={{ elevation: isDark ? 0 : 3 }}
                 >
-                  <Image source={{ uri: spot.image_url }} className="h-full w-full absolute bg-gray-200 dark:bg-gray-700" resizeMode="cover" />
+                  <Image source={{ uri: spot.image_url }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
                   <View className="absolute top-0 left-0 right-0 bottom-0 bg-black/45 justify-end p-4">
                     <Text className="text-white text-lg font-bold leading-5">{spot.name}</Text>
                     <View className="flex-row items-center mt-1">
@@ -240,8 +240,8 @@ export default function PhotoSpots() {
                       activeOpacity={0.92}
                     >
                       {/* Image Banner */}
-                      <View className="relative h-36 w-full bg-gray-200 dark:bg-gray-700">
-                        <Image source={{ uri: spot.image_url }} className="w-full h-full" resizeMode="cover" />
+                      <View className="relative w-full bg-gray-200 dark:bg-gray-700" style={{ height: 144 }}>
+                        <Image source={{ uri: spot.image_url }} style={{ width: '100%', height: 144 }} resizeMode="cover" />
                         {/* Category badge */}
                         <View className="absolute top-3 left-3 bg-purple-600 rounded-xl px-2.5 py-1">
                           <Text className="text-white text-xs font-bold">{spot.category}</Text>
@@ -269,7 +269,7 @@ export default function PhotoSpots() {
                   {/* Expanded Card */}
                   {isExpanded && (
                     <View className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 w-full mb-2 overflow-hidden" style={{ elevation: isDark ? 0 : 3 }}>
-                      <Image source={{ uri: spot.image_url }} className="w-full h-52 bg-gray-200 dark:bg-gray-700" />
+                      <Image source={{ uri: spot.image_url }} style={{ width: '100%', height: 208 }} resizeMode="cover" />
 
                       <TouchableOpacity
                         onPress={() => setExpandedSpotId(null)}

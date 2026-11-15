@@ -1,50 +1,131 @@
 import { Linking, Alert } from 'react-native';
 
+let _reviewsModalListener = null;
+const _ratingListeners = new Set();
+
 /**
- * Redirects the user directly to Google Reviews for the exact place.
- * Formats the query with "reviews" so Google immediately opens and focuses 
- * on the Ratings & Reviews section at the top of the screen without requiring
- * the user to scroll past photo galleries.
- *
- * @param {string} name - Exact name of the attraction, hotel, or restaurant
- * @param {string} [city] - City or location for accurate search matching
- * @param {number} [lat] - Optional latitude
- * @param {number} [lng] - Optional longitude
+ * Register a listener function that shows the in-app ReviewsModal.
+ * Returns an unregister function.
  */
-export const openGoogleReviews = async (name, city = '', lat = null, lng = null) => {
-  if (!name || typeof name !== 'string') {
-    Alert.alert('Notice', 'Place name not available for Google Reviews.');
+export const registerReviewsModal = (listener) => {
+  _reviewsModalListener = listener;
+  return () => {
+    if (_reviewsModalListener === listener) {
+      _reviewsModalListener = null;
+    }
+  };
+};
+
+/**
+ * Subscribe to rating updates when real Google reviews load.
+ */
+export const subscribeRatingUpdate = (listener) => {
+  _ratingListeners.add(listener);
+  return () => {
+    _ratingListeners.delete(listener);
+  };
+};
+
+/**
+ * Notify all subscribed screens when Google Maps rating is fetched.
+ */
+export const notifyRatingUpdated = (targetName, newRating) => {
+  _ratingListeners.forEach((fn) => {
+    try {
+      fn(targetName, newRating);
+    } catch (e) {
+      console.warn('Rating listener error:', e);
+    }
+  });
+};
+
+/**
+ * Universal helper to open the IN-APP Reviews Modal.
+ * Displays verified reviews, rating breakdown, and user review form without redirecting.
+ *
+ * @param {string|object} name - Place name or target object
+ * @param {string} [city] - City name for fallback matching
+ * @param {number} [lat] - Latitude coordinate
+ * @param {number} [lng] - Longitude coordinate
+ * @param {string} [type] - Entity type (Attraction | Hotel | Restaurant)
+ */
+export const openInAppReviews = (name, city = '', lat = null, lng = null, type = 'Attraction') => {
+  let targetName = name;
+  let targetCity = city;
+  let targetLat = lat;
+  let targetLng = lng;
+  let targetType = type;
+
+  // Support object passing: openInAppReviews(item)
+  if (name && typeof name === 'object') {
+    targetName =
+      name.name ||
+      name.attraction_name ||
+      name.hotel_name ||
+      name.restaurant_name ||
+      name.title ||
+      '';
+    targetCity = name.city || name.nearest_cities || city || '';
+    targetLat = name.latitude || name.lat || lat || null;
+    targetLng = name.longitude || name.lng || lng || null;
+    targetType = name.targetType || name.type || type || 'Attraction';
+  }
+
+  if (!targetName || typeof targetName !== 'string') {
+    Alert.alert('Notice', 'Place name is not available for reviews.');
     return;
   }
 
-  const cleanName = name.trim();
-  const cleanCity = (city || '').trim();
+  const cleanName = targetName.trim();
 
-  // Specifically targeting the reviews section:
-  // Querying with "reviews" causes Google to render the Reviews & Star Rating card directly at the top
-  const query = cleanCity 
-    ? `${cleanName} ${cleanCity} Sri Lanka reviews`
-    : `${cleanName} Sri Lanka reviews`;
+  // If the in-app modal listener is registered, trigger the in-app modal directly!
+  if (_reviewsModalListener) {
+    _reviewsModalListener({
+      targetName: cleanName,
+      city: (targetCity || '').trim(),
+      latitude: targetLat,
+      longitude: targetLng,
+      targetType: targetType || 'Attraction',
+    });
+    return;
+  }
 
-  // Direct Google Reviews Search URL
-  const reviewsUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
-  
-  // Google Maps fallback targeting the reviews
-  const mapsReviewsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanName + ' reviews' + (cleanCity ? ', ' + cleanCity : '') + ', Sri Lanka')}`;
+  // Fallback if modal listener not mounted
+  openExternalMapsFallback(cleanName, targetCity, targetLat, targetLng);
+};
+
+/**
+ * External maps fallback only if in-app modal fails to register
+ */
+const openExternalMapsFallback = async (targetName, city, lat, lng) => {
+  const cleanName = (targetName || '').trim();
+  const placeSlug = cleanName.replace(/\s+/g, '+');
+
+  let reviewsUrl;
+  if (lat && lng && !isNaN(lat) && !isNaN(lng)) {
+    reviewsUrl = `https://www.google.com/maps/place/${placeSlug}/@${lat},${lng},17z/data=!9m1!1b1`;
+  } else {
+    const cleanCity = (city || '').trim();
+    const slug = cleanCity
+      ? `${cleanName}+${cleanCity}+Sri+Lanka`.replace(/\s+/g, '+')
+      : `${cleanName}+Sri+Lanka`.replace(/\s+/g, '+');
+    reviewsUrl = `https://www.google.com/maps/place/${slug}/data=!9m1!1b1`;
+  }
+
+  const fallbackUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    city ? `${cleanName} ${city} Sri Lanka` : `${cleanName} Sri Lanka`
+  )}`;
 
   try {
-    const supported = await Linking.canOpenURL(reviewsUrl);
-    if (supported) {
-      await Linking.openURL(reviewsUrl);
-    } else {
-      await Linking.openURL(mapsReviewsUrl);
-    }
+    await Linking.openURL(reviewsUrl);
   } catch (err) {
-    console.warn('Error opening Google Reviews URL, trying Maps fallback:', err);
-    Linking.openURL(mapsReviewsUrl).catch(() => {
-      Alert.alert('Unable to open reviews', 'Please check your internet connection.');
+    Linking.openURL(fallbackUrl).catch(() => {
+      Alert.alert('Notice', 'Unable to open Google Maps.');
     });
   }
 };
 
-export default openGoogleReviews;
+// Aliases so all existing screens automatically use the in-app reviews modal
+export const openGoogleReviews = openInAppReviews;
+
+export default openInAppReviews;

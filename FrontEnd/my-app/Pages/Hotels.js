@@ -25,16 +25,25 @@ import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUserEmail } from '../utils/prefUtils';
 import '../global.css';
+import { openGoogleReviews } from '../utils/reviewUtils';
+import ImageWithFallback from '../components/ImageWithFallback';
 
 const proxyImage = (rawUrl) => {
     if (!rawUrl) return null;
-    const url = rawUrl.replace(/^"|"$/g, '').trim();
-    return `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=400`;
+    let url = String(rawUrl).replace(/^["']|["']$/g, '').trim();
+    if (!url || url === 'undefined' || url === 'null') return null;
+    if (url.startsWith('//')) url = 'https:' + url;
+    return url;
 };
 
 const parseAttractionPlaces = (str) => {
     if (!str) return [];
     return str.split(';').map((part) => part.replace(/\(.*?\)/g, '').trim()).filter(Boolean);
+};
+
+const parseHotelPrice = (price) => {
+    const parsedPrice = Number.parseFloat(String(price ?? '').replace(/[^\d.]/g, ''));
+    return Number.isFinite(parsedPrice) ? parsedPrice : null;
 };
 
 const fetaturesIcon = {
@@ -235,9 +244,11 @@ export default function Hotel() {
                         onPress={() => {
                             setSelected(2);
                             setHotels(price => [...price].sort((a, b) => {
-                                const v1 = parseFloat(a.price_per_night_usd.replace('$', ''));
-                                const v2 = parseFloat(b.price_per_night_usd.replace('$', ''));
-                                return v1 - v2;
+                                const priceA = parseHotelPrice(a?.price_per_night_usd);
+                                const priceB = parseHotelPrice(b?.price_per_night_usd);
+                                if (priceA === null) return priceB === null ? 0 : 1;
+                                if (priceB === null) return -1;
+                                return priceA - priceB;
                             }));
                         }}
                         className={`flex-1 items-center justify-center py-2.5 rounded-full mr-2 border ${selected === 2 ? 'bg-red-400 border-red-400' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'}`}
@@ -267,9 +278,10 @@ export default function Hotel() {
                 {hotels.length > 0 && (
                     <FlatList
                         data={hotels}
-                        keyExtractor={(item, index) => index.toString()}
+                        keyExtractor={(item, index) => item._id ? item._id.toString() : index.toString()}
                         showsVerticalScrollIndicator={false}
-                        removeClippedSubviews={true}
+                        removeClippedSubviews={false}
+                        initialNumToRender={5}
                         maxToRenderPerBatch={5}
                         windowSize={5}
                         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30 }}
@@ -285,10 +297,10 @@ export default function Hotel() {
                                         activeOpacity={0.92}
                                     >
                                         {/* Image Banner */}
-                                        <View className="h-36 w-full relative">
-                                            <Image
+                                        <View className="w-full relative bg-gray-200 dark:bg-gray-700" style={{ height: 144 }}>
+                                            <ImageWithFallback
                                                 source={{ uri: proxyImage(hotel.image_url) }}
-                                                className="w-full h-full"
+                                                style={{ width: '100%', height: 144 }}
                                                 resizeMode="cover"
                                             />
                                             {(hotel.preferenceMatch || (hotel.preferenceScore != null && hotel.preferenceScore > 0)) && (
@@ -304,14 +316,21 @@ export default function Hotel() {
                                             <View className="flex-row items-start justify-between">
                                                 <View className="flex-1 pr-3">
                                                     <Text className="text-gray-900 dark:text-white text-base font-bold" numberOfLines={1}>{hotel.hotel_name}</Text>
-                                                    <View className="flex-row items-center mt-1">
+                                                    <TouchableOpacity 
+                                                        onPress={(e) => {
+                                                            e.stopPropagation?.();
+                                                            openGoogleReviews(hotel.hotel_name, hotel.city || hotel.nearest_cities, hotel.latitude, hotel.longitude);
+                                                        }}
+                                                        activeOpacity={0.7}
+                                                        className="flex-row items-center mt-1"
+                                                    >
                                                         <Image source={star} className="h-3.5 w-3.5" />
                                                         <Text className="text-gray-700 dark:text-gray-300 text-xs font-semibold pl-1">{hotel.star_rating}</Text>
                                                         <Text className="text-gray-400 text-xs pl-1.5">({hotel.review_count} reviews)</Text>
                                                         {hotel.distanceKm != null && (
                                                             <Text className="text-gray-400 text-xs pl-1.5">• {hotel.distanceKm}Km away</Text>
                                                         )}
-                                                    </View>
+                                                    </TouchableOpacity>
                                                 </View>
                                                 <TouchableOpacity
                                                     onPress={() => openSlotPicker(hotel, index)}
@@ -332,8 +351,8 @@ export default function Hotel() {
                                 {/* Expanded Card */}
                                 {expand === index && (
                                     <View className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 translate-y-2 w-full mb-12 overflow-hidden" style={{ elevation: isDark ? 0 : 3 }}>
-                                        <View className="w-full h-48 absolute">
-                                            <Image source={{ uri: proxyImage(hotel.image_url) }} className="w-full h-full" resizeMode="cover" />
+                                        <View className="w-full absolute bg-gray-200 dark:bg-gray-700" style={{ height: 192 }}>
+                                            <ImageWithFallback source={{ uri: proxyImage(hotel.image_url) }} style={{ width: '100%', height: 192 }} resizeMode="cover" />
                                             {(hotel.preferenceMatch || (hotel.preferenceScore != null && hotel.preferenceScore > 0)) && (
                                                 <View className="absolute top-3 left-3 bg-rose-500 px-3.5 py-1 rounded-full z-10 flex-row items-center shadow-md">
                                                     <Image source={sparkle} className="w-3 h-3 mr-1" style={{ tintColor: 'white' }} />
@@ -350,14 +369,18 @@ export default function Hotel() {
                                             <View className="flex-row">
                                                 <View className="pl-3 pt-4 flex-1">
                                                     <Text className="text-xl text-black dark:text-white font-bold">{hotel.hotel_name}</Text>
-                                                    <View className="flex-row pt-1">
+                                                    <TouchableOpacity 
+                                                        onPress={() => openGoogleReviews(hotel.hotel_name, hotel.city || hotel.nearest_cities, hotel.latitude, hotel.longitude)}
+                                                        activeOpacity={0.7}
+                                                        className="flex-row pt-1 items-center"
+                                                    >
                                                         <Image source={star} className="h-5 w-5" />
                                                         <Text className="text-l font-medium text-black dark:text-white pl-2">{hotel.star_rating}</Text>
-                                                        <Text className="text-sm font-medium text-gray-400 pl-2">({hotel.review_count})</Text>
+                                                        <Text className="text-sm font-medium text-gray-400 pl-2">({hotel.review_count} reviews)</Text>
                                                         {hotel.distanceKm != null && (
                                                             <Text className="text-sm font-medium text-gray-400 pl-2">• {hotel.distanceKm}Km away</Text>
                                                         )}
-                                                    </View>
+                                                    </TouchableOpacity>
                                                 </View>
                                                 <View className="flex items-end pl-4 pt-4 pr-3">
                                                     <Text className="text-red-500 dark:text-red-400 font-extrabold text-2xl">{hotel.price_per_night_usd}</Text>
@@ -403,7 +426,7 @@ export default function Hotel() {
                                                         {(nearbymap[index] && nearbymap[index].length > 0) ? nearbymap[index].map((attraction, i) => (
                                                             <View key={i} className="pr-3">
                                                                 <View className="bg-white dark:bg-gray-700 h-80 w-64 rounded-xl overflow-hidden relative border border-gray-100 dark:border-gray-600">
-                                                                    <Image source={{ uri: proxyImage(attraction.image_url) }} className="w-full h-36" />
+                                                                    <ImageWithFallback source={{ uri: proxyImage(attraction.image_url) }} style={{ width: '100%', height: 144 }} resizeMode="cover" />
                                                                     <View className="left-0 right-0 top-[50%] bg-white dark:bg-gray-700 rounded-b-xl bottom-0 absolute">
                                                                         <Text className="text-black dark:text-white text-l font-bold pt-2 px-3">{attraction.attraction_name}</Text>
                                                                         <View className="flex-row py-2 px-3">

@@ -49,7 +49,7 @@ export default function Home() {
   const [foreignAmount, setForeignAmount] = useState('3.31');
   const [selectedCurrency, setSelectedCurrency] = useState('USD');
   const [weather, setweather] = useState({ temp: '--', weathercode: undefined, city: 'Loading...' });
-  
+
   const getWeatherLabel = (code) => {
     if (code === 0) return Clear;
     if (code <= 3) return PartlyCloudy;
@@ -214,9 +214,8 @@ export default function Home() {
               <View className="flex-row items-center">
                 <Image source={crisis} style={{ width: 18, height: 18 }} />
                 <Text className="ml-2 font-bold text-sm text-gray-800 dark:text-gray-100">Weather Alerts · Sri Lanka</Text>
-                <View className={`ml-2 px-2 py-0.5 rounded-full ${
-                  alerts[0]?.level === 'red' ? 'bg-red-500' : alerts[0]?.level === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'
-                }`}>
+                <View className={`ml-2 px-2 py-0.5 rounded-full ${alerts[0]?.level === 'red' ? 'bg-red-500' : alerts[0]?.level === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'
+                  }`}>
                   <Text className="text-white text-[10px] font-bold">{alerts.length} district{alerts.length !== 1 ? 's' : ''}</Text>
                 </View>
               </View>
@@ -237,9 +236,8 @@ export default function Home() {
                 style={i < Math.min(alerts.length, 5) - 1 ? { borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)' } : {}}
               >
                 {/* Level pill */}
-                <View className={`rounded-full px-2 py-0.5 mr-3 mt-0.5 ${
-                  alert.level === 'red' ? 'bg-red-500' : alert.level === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'
-                }`}>
+                <View className={`rounded-full px-2 py-0.5 mr-3 mt-0.5 ${alert.level === 'red' ? 'bg-red-500' : alert.level === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'
+                  }`}>
                   <Text className="text-white text-[9px] font-bold uppercase">{alert.level}</Text>
                 </View>
                 <View className="flex-1">
@@ -271,7 +269,7 @@ export default function Home() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
               {FEATURED.map((item, i) => (
                 <View key={i} className="w-52 h-44 mr-3 rounded-2xl overflow-hidden relative" style={{ elevation: isDark ? 0 : 4 }}>
-                  <Image source={{ uri: item.uri }} className="w-full h-full absolute" resizeMode="cover" />
+                  <Image source={{ uri: item.uri }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
                   <View className="absolute inset-0 bg-black/35" />
                   <View className="absolute bottom-0 left-0 right-0 p-4">
                     <Text className="text-white font-bold text-base">{item.name}</Text>
@@ -390,13 +388,13 @@ export default function Home() {
 
                 return (
                   <View key={i} className="bg-white dark:bg-gray-800 p-3 rounded-2xl mb-3 flex-row items-center border border-gray-100 dark:border-gray-700" style={{ elevation: isDark ? 0 : 3 }}>
-                    <Image source={{ uri: item.image_url }} className="h-16 w-16 rounded-xl mr-3" resizeMode="cover" />
+                    <Image source={{ uri: item.image_url }} className="mr-3" style={{ width: 64, height: 64, borderRadius: 12 }} resizeMode="cover" />
                     <View className="flex-1">
                       <Text className="text-base font-bold text-gray-900 dark:text-white">{item.attraction_name}</Text>
                       <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">{item.city}, {item.province}</Text>
                     </View>
-                    <TouchableOpacity 
-                      onPress={() => openGoogleReviews(item.attraction_name, item.city)}
+                    <TouchableOpacity
+                      onPress={() => openGoogleReviews(item.attraction_name, item.city, item.latitude, item.longitude)}
                       activeOpacity={0.7}
                       className={`${ratingBg} px-2 py-1 rounded-lg`}
                     >

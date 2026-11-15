@@ -354,7 +354,7 @@ export default function Search() {
                                 >
                                     <Image
                                         source={{ uri: place.image_url }}
-                                        className="h-36 w-full"
+                                        style={{ width: '100%', height: 144 }}
                                         resizeMode="cover"
                                     />
                                     {(place.preferenceMatch || (place.preferenceScore != null && place.preferenceScore > 0)) && (
@@ -453,7 +453,7 @@ export default function Search() {
                                             {place.image_url ? (
                                                 <Image
                                                     source={{ uri: place.image_url }}
-                                                    className="h-16 w-16 rounded-xl"
+                                                    style={{ width: 64, height: 64, borderRadius: 12 }}
                                                     resizeMode="cover"
                                                 />
                                             ) : (
@@ -503,7 +503,7 @@ export default function Search() {
                                     <View className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl flex-row p-3 items-center"
                                         style={{ elevation: isDark ? 0 : 3 }}>
                                         {place.image_url ? (
-                                            <Image source={{ uri: place.image_url }} className="h-16 w-16 rounded-xl" resizeMode="cover" />
+                                            <Image source={{ uri: place.image_url }} style={{ width: 64, height: 64, borderRadius: 12 }} resizeMode="cover" />
                                         ) : (
                                             <View className="h-16 w-16 rounded-xl bg-gray-100 dark:bg-gray-700 justify-center items-center">
                                                 <Image source={Locationping} className="h-7 w-7 opacity-40" />

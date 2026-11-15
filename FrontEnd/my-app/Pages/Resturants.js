@@ -12,6 +12,8 @@ import { useRoute } from '@react-navigation/native';
 import BASE_URL from '../config';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { openGoogleReviews } from '../utils/reviewUtils';
+import ImageWithFallback from '../components/ImageWithFallback';
 
 export default function Resturants() {
 
@@ -53,8 +55,10 @@ export default function Resturants() {
 
     const proxyImage = (rawUrl) => {
         if (!rawUrl) return null;
-        const url = rawUrl.replace(/^"|"$/g, '').trim();
-        return `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=400`;
+        let url = String(rawUrl).replace(/^["']|["']$/g, '').trim();
+        if (!url || url === 'undefined' || url === 'null') return null;
+        if (url.startsWith('//')) url = 'https:' + url;
+        return url;
     };
 
     useEffect(() => {
@@ -169,7 +173,7 @@ export default function Resturants() {
                         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                             {populerResturants.map((r, index) => (
                                 <View key={index} className="rounded-2xl overflow-hidden mr-4 border border-gray-100 dark:border-gray-700 w-60 h-44" style={{ elevation: isDark ? 0 : 3 }}>
-                                    <Image source={{ uri: r.image_url_1 }} className="h-full w-full absolute" resizeMode="cover" />
+                                    <ImageWithFallback source={{ uri: proxyImage(r.image_url_1) }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
                                     <View className="absolute top-0 left-0 right-0 bottom-0 bg-black/45 justify-end p-4">
                                         <Text className="text-white font-bold text-base" numberOfLines={1}>{r.restaurant_name.replace(/ Restaurant$/i, '')}</Text>
                                         <Text className="text-gray-300 text-xs mt-0.5">{r.amenity_type} • {r.dining_type}</Text>
@@ -208,10 +212,10 @@ export default function Resturants() {
                                     activeOpacity={0.92}
                                 >
                                     {/* Image */}
-                                    <View className="relative h-36 w-full">
-                                        <Image
+                                    <View className="relative w-full bg-gray-200 dark:bg-gray-700" style={{ height: 144 }}>
+                                        <ImageWithFallback
                                             source={{ uri: proxyImage(resturant.image_url_1) }}
-                                            className="w-full h-full"
+                                            style={{ width: '100%', height: 144 }}
                                             resizeMode="cover"
                                         />
                                         {/* Dining type */}
@@ -219,13 +223,13 @@ export default function Resturants() {
                                             <Text className="text-white text-xs font-bold">{resturant.dining_type || resturant.amenity_type}</Text>
                                         </View>
                                         {/* Rating - Click to view Google Reviews in Google Maps */}
-                                        <TouchableOpacity 
+                                        <TouchableOpacity
                                             onPress={(e) => {
                                                 e.stopPropagation?.();
                                                 openGoogleReviews(resturant.restaurant_name, resturant.city, resturant.latitude, resturant.longitude);
                                             }}
                                             activeOpacity={0.7}
-                                            className="absolute top-3 right-3 bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5 z-20" 
+                                            className="absolute top-3 right-3 bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5 z-20"
                                             style={{ elevation: isDark ? 0 : 4 }}
                                         >
                                             <Text className="text-amber-500 font-extrabold text-sm">★ {resturant.rating}</Text>
@@ -250,7 +254,7 @@ export default function Resturants() {
                             {expand === index && (
                                 <View className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 w-full mb-2 overflow-hidden" style={{ elevation: isDark ? 0 : 3 }}>
 
-                                    <Image source={{ uri: proxyImage(resturant.image_url_1) }} className="w-full h-52" resizeMode="cover" style={{ width: '100%', height: 208 }} />
+                                    <ImageWithFallback source={{ uri: proxyImage(resturant.image_url_1) }} className="w-full h-52" resizeMode="cover" style={{ width: '100%', height: 208 }} />
 
                                     <TouchableOpacity onPress={() => { setExpand(null); setNearBy([]); }} className="absolute right-4 top-4 bg-black/40 rounded-full p-2">
                                         <Image source={dropw} className="h-5 w-5" />
@@ -265,7 +269,7 @@ export default function Resturants() {
                                         <View className="flex-row justify-between items-start">
                                             <View className="flex-1 pr-2">
                                                 <Text className="text-xl text-black dark:text-white font-bold">{resturant.restaurant_name}</Text>
-                                                <TouchableOpacity 
+                                                <TouchableOpacity
                                                     onPress={() => openGoogleReviews(resturant.restaurant_name, resturant.city)}
                                                     activeOpacity={0.7}
                                                     className="flex-row items-center mt-1 self-start"
@@ -330,7 +334,7 @@ export default function Resturants() {
                                                             expand: true
                                                         })}>
                                                             <View key={index} className="mr-3 w-44 bg-white dark:bg-gray-700 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-600">
-                                                                <Image source={{ uri: proxyImage(place.image_url) }} style={{ width: 176, height: 110 }} resizeMode="cover" />
+                                                                <ImageWithFallback source={{ uri: proxyImage(place.image_url) }} style={{ width: 176, height: 110 }} resizeMode="cover" />
                                                                 <View className="p-2">
                                                                     <Text className="text-black dark:text-white font-bold text-xs" numberOfLines={1}>{place.attraction_name}</Text>
                                                                     <View className="flex-row items-center mt-1">

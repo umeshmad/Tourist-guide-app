@@ -24,6 +24,7 @@ import AppSettings from './Pages/AppSettings';
 import ContactSupport from './Pages/ContactSupport';
 import TermsPrivacy from './Pages/TermsPrivacy';
 import SavedPlaces from './Pages/SavedPlaces';
+import ReviewsModalContainer from './components/ReviewsModalContainer';
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -78,6 +79,7 @@ export default function App() {
         <Stack.Screen name="TermsPrivacy" component={TermsPrivacy} options={{ headerShown: false }}/>
         <Stack.Screen name="SavedPlaces" component={SavedPlaces} options={{ headerShown: false }}/>
       </Stack.Navigator>
+      <ReviewsModalContainer />
     </NavigationContainer>
   );
 }

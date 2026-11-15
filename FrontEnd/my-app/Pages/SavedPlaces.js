@@ -14,13 +14,15 @@ import locationPin from '../assets/location-pin.png';
 import star from '../assets/star.png';
 import trashbin from '../assets/trashbin.png';
 import drop from '../assets/drop.png';
+import { openGoogleReviews } from '../utils/reviewUtils';
 
 export const SAVED_PLACES_KEY = 'savedPlaces';
 
 const proxyImage = (rawUrl) => {
     if (!rawUrl) return null;
-    const url = rawUrl.replace(/^"|"$/g, '').trim();
-    return `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=400`;
+    let url = String(rawUrl).replace(/^["']|["']$/g, '').trim();
+    if (url.startsWith('//')) url = 'https:' + url;
+    return url;
 };
 
 export default function SavedPlaces() {
@@ -111,7 +113,11 @@ export default function SavedPlaces() {
                 </View>
 
                 <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center">
+                    <TouchableOpacity
+                        onPress={() => openGoogleReviews(item.attraction_name, item.city, item.latitude, item.longitude)}
+                        activeOpacity={0.7}
+                        className="flex-row items-center"
+                    >
                         <Image source={star} style={{ width: 13, height: 13 }} />
                         <Text className="text-amber-500 font-bold text-xs ml-1">
                             {item.rating}
@@ -121,7 +127,7 @@ export default function SavedPlaces() {
                                 ({item.num_reviews})
                             </Text>
                         ) : null}
-                    </View>
+                    </TouchableOpacity>
                     {item.savedAt ? (
                         <Text className="text-gray-300 dark:text-gray-600 text-[10px]">
                             {new Date(item.savedAt).toLocaleDateString()}

@@ -22,11 +22,14 @@ import Showers from '../assets/Showers.png';
 import Snow from '../assets/Snow.png';
 import rainy from '../assets/rainy.png';
 import crisis from '../assets/crisis.png';
+import { openGoogleReviews } from '../utils/reviewUtils';
+import ImageWithFallback from '../components/ImageWithFallback';
 
 const proxyImage = (rawUrl) => {
     if (!rawUrl) return null;
-    const url = rawUrl.replace(/^"|"$/g, '').trim();
-    return `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=400`;
+    let url = String(rawUrl).replace(/^["']|["']$/g, '').trim();
+    if (url.startsWith('//')) url = 'https:' + url;
+    return url;
 };
 
 const getWeatherImage = (code) => {
@@ -80,10 +83,10 @@ const AttractionCard = React.memo(({
                     activeOpacity={0.92}
                 >
                     {/* Image*/}
-                    <View className="relative h-36 w-full bg-gray-200 dark:bg-gray-700">
-                        <Image
+                    <View className="relative w-full bg-gray-200 dark:bg-gray-700" style={{ height: 144 }}>
+                        <ImageWithFallback
                             source={{ uri: proxyImage(item.image_url) }}
-                            className="w-full h-full"
+                            style={{ width: '100%', height: 144 }}
                             resizeMode="cover"
                         />
                         {/* badge */}
@@ -123,7 +126,7 @@ const AttractionCard = React.memo(({
             {isExpanded && (
                 <View className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 w-full mb-2 overflow-hidden" style={{ elevation: isDark ? 0 : 3 }}>
 
-                    <Image source={{ uri: proxyImage(item.image_url) }} className="w-full h-52 bg-gray-200 dark:bg-gray-700" resizeMode="cover" style={{ width: '100%', height: 208 }} />
+                    <ImageWithFallback source={{ uri: proxyImage(item.image_url) }} className="w-full h-52 bg-gray-200 dark:bg-gray-700" resizeMode="cover" style={{ width: '100%', height: 208 }} />
                     <TouchableOpacity onPress={() => onExpand(null)} className="absolute right-4 top-4 bg-black/40 rounded-full p-2">
                         <Image source={dropw} className="h-5 w-5" style={{ width: 20, height: 20 }} />
                     </TouchableOpacity>
@@ -451,8 +454,8 @@ export default function Attraction() {
                     <Text className="text-gray-900 dark:text-white font-extrabold text-xl mb-3">Popular Destinations</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                         {populerDestination.map((item, index) => (
-                            <View key={index} className="h-44 w-60 rounded-2xl overflow-hidden mr-4 border border-gray-100 dark:border-gray-700 bg-gray-200 dark:bg-gray-700" style={{ elevation: isDark ? 0 : 3 }}>
-                                <Image source={{ uri: proxyImage(item.image_url) }} className="h-full w-full absolute" resizeMode="cover" />
+                            <View key={index} className="w-60 rounded-2xl overflow-hidden mr-4 border border-gray-100 dark:border-gray-700 bg-gray-200 dark:bg-gray-700" style={{ height: 176, elevation: isDark ? 0 : 3 }}>
+                                <ImageWithFallback source={{ uri: proxyImage(item.image_url) }} style={{ position: 'absolute', width: '100%', height: 176 }} resizeMode="cover" />
                                 <View className="absolute top-0 left-0 right-0 bottom-0 bg-black/45 justify-end p-4">
                                     <Text className="text-white text-lg font-bold" numberOfLines={1}>{item.attraction_name}</Text>
                                     <View className="flex-row items-center mt-1">

@@ -162,8 +162,9 @@ const FESTIVAL_DATA = [
 
 const proxyImage = (rawUrl) => {
     if (!rawUrl) return null;
-    const url = rawUrl.replace(/^"|"$/g, '').trim();
-    return `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=400`;
+    let url = String(rawUrl).replace(/^["']|["']$/g, '').trim();
+    if (url.startsWith('//')) url = 'https:' + url;
+    return url;
 };
 
 export default function Festivals({ navigation }) {
@@ -343,7 +344,7 @@ export default function Festivals({ navigation }) {
                                                             {(nearbymap[fest.id] && nearbymap[fest.id].length > 0) ? nearbymap[fest.id].map((attraction, i) => (
                                                                 <View key={i} className="pl-6">
                                                                     <View className="bg-white dark:bg-gray-800 h-80 w-64 rounded-xl overflow-hidden relative border border-gray-100 dark:border-gray-700">
-                                                                        <Image source={{ uri: proxyImage(attraction.image_url) }} className="w-full h-36" />
+                                                                        <Image source={{ uri: proxyImage(attraction.image_url) }} style={{ width: '100%', height: 144 }} resizeMode="cover" />
                                                                         <View className="left-0 right-0 top-[50%] bg-white dark:bg-gray-800 rounded-b-xl bottom-0 absolute">
                                                                             <Text className="text-black dark:text-white text-l font-bold pt-2 pl-4">{attraction.attraction_name}</Text>
                                                                             <View className="flex-row py-2 pl-4">
