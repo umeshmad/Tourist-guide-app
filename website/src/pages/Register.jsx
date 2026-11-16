@@ -22,7 +22,7 @@ export default function Register({ onSwitchToLogin }) {
             });
             const data = await res.json();
             if (data.success) {
-                setMsg({ type: 'success', text: 'Registration submitted. Our admin team will review and activate your account within 24 hours.' });
+                setMsg({ type: 'success', text: 'Registration submitted successfully. Our admin team will review and activate your account within 24 hours.' });
                 setName(''); setEmail(''); setPassword(''); setPhone('');
             } else {
                 setMsg({ type: 'error', text: data.error || 'Registration failed.' });
@@ -35,30 +35,34 @@ export default function Register({ onSwitchToLogin }) {
     return (
         <div className="auth-wrapper">
             <div className="auth-card">
-                <p className="label-md" style={{ color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '6px' }}>Ceylon Compass</p>
-                <h2 className="brand-title">Create Account</h2>
-                <p className="brand-subtitle">Register as a hotel owner. An admin will review your account before activation.</p>
-                <div className="gold-divider" />
+                <div className="auth-header">
+                    <div className="auth-badge">
+                        <Icon name="person_add" style={{ width: '15px', height: '15px' }} />
+                        <span>Partner Registration</span>
+                    </div>
+                    <h2 className="brand-title">Create Account</h2>
+                    <p className="brand-subtitle">Register as a hotel owner to list your property on the Tourist Guide app.</p>
+                </div>
 
                 {msg && (
                     <div className={`alert ${msg.type === 'success' ? 'alert-success' : 'alert-error'}`}>
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>{msg.type === 'success' ? 'check_circle' : 'error'}</span>
-                        {msg.text}
+                        <Icon name={msg.type === 'success' ? 'check_circle' : 'error'} style={{ width: '18px', height: '18px' }} />
+                        <span>{msg.text}</span>
                     </div>
                 )}
 
                 <form onSubmit={handleRegister}>
                     <div className="form-group">
                         <label>Full Name *</label>
-                        <input className="ledger-input" type="text" placeholder="John Silva" value={name} onChange={e => setName(e.target.value)} />
+                        <input className="ledger-input" type="text" placeholder="John Silva" value={name} onChange={e => setName(e.target.value)} required />
                     </div>
                     <div className="form-group">
                         <label>Email Address *</label>
-                        <input className="ledger-input" type="email" placeholder="john@yourhotel.com" value={email} onChange={e => setEmail(e.target.value)} />
+                        <input className="ledger-input" type="email" placeholder="john@yourhotel.com" value={email} onChange={e => setEmail(e.target.value)} required />
                     </div>
                     <div className="form-group">
                         <label>Password *</label>
-                        <input className="ledger-input" type="password" placeholder="Create a strong password" value={password} onChange={e => setPassword(e.target.value)} />
+                        <input className="ledger-input" type="password" placeholder="Create a strong password" value={password} onChange={e => setPassword(e.target.value)} required />
                     </div>
                     <div className="form-group">
                         <label>Phone Number</label>
@@ -69,7 +73,7 @@ export default function Register({ onSwitchToLogin }) {
                     </button>
                 </form>
 
-                <p className="text-center mt-4" style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
+                <p className="auth-footer-text">
                     Already have an account?{' '}
                     <a className="link" onClick={onSwitchToLogin}>Sign in</a>
                 </p>

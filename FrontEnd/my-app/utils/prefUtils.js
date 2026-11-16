@@ -14,8 +14,9 @@ export async function getUserEmail() {
  * @param {string} email - user email
  * @param {object} item  - the place/hotel/restaurant object
  * @param {'attraction'|'hotel'|'restaurant'} itemType
+ * @param {string} travelArea - coarse current area label, when available
  */
-export function logBehaviour(email, item, itemType = 'attraction') {
+export function logBehaviour(email, item, itemType = 'attraction', travelArea = '') {
   if (!email || !item) return;
   const itemId = String(item._id || item.id || '');
   const itemName = item.attraction_name || item.hotel_name || item.restaurant_name || item.name || '';
@@ -38,9 +39,12 @@ export function logBehaviour(email, item, itemType = 'attraction') {
       itemEnvironment,
       itemAttractionType,
       itemCity,
-      itemProvince
+      itemProvince,
+      travelArea,
     }),
-  }).catch(() => {
-    // Silently ignoRE
+  }).then((response) => {
+    if (!response.ok) throw new Error(`Behaviour logging failed (${response.status})`);
+  }).catch((error) => {
+    console.error('Failed to log behaviour:', error);
   });
 }

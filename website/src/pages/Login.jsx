@@ -10,7 +10,7 @@ export default function Login({ onLogin, onSwitchToRegister }) {
 
     const handleLogin = async (e) => {
         e.preventDefault();
-        if (!email || !password) { setError('Please enter email and password.'); return; }
+        if (!email || !password) { setError('Please enter both email and password.'); return; }
         setLoading(true); setError('');
         try {
             const res = await fetch(`${BASE_URL}/owner/login`, {
@@ -20,7 +20,7 @@ export default function Login({ onLogin, onSwitchToRegister }) {
             });
             const data = await res.json();
             if (data.success) { onLogin(data.user); }
-            else { setError(data.error || 'Login failed.'); }
+            else { setError(data.error || 'Invalid email or password.'); }
         } catch (err) {
             setError('Cannot connect to server. Please try again.');
         } finally { setLoading(false); }
@@ -29,28 +29,56 @@ export default function Login({ onLogin, onSwitchToRegister }) {
     return (
         <div className="auth-wrapper">
             <div className="auth-card">
-                <p className="label-md" style={{ color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '6px' }}>Ceylon Compass</p>
-                <h2 className="brand-title">Hotel Owner Portal</h2>
-                <p className="brand-subtitle">Sign in to manage your listings on the Tourist Guide app.</p>
-                <div className="gold-divider" />
+                <div className="auth-header">
+                    <div className="auth-badge">
+                        <Icon name="domain" style={{ width: '15px', height: '15px' }} />
+                        <span>Hotel Partner Portal</span>
+                    </div>
+                    <h2 className="brand-title">Welcome Back</h2>
+                    <p className="brand-subtitle">Sign in to manage your hotel listings on the Tourist Guide app.</p>
+                </div>
 
-                {error && <div className="alert alert-error"><Icon name="error" style={{ width: '18px', height: '18px' }} />{error}</div>}
+                {error && (
+                    <div className="alert alert-error">
+                        <Icon name="error" style={{ width: '18px', height: '18px' }} />
+                        <span>{error}</span>
+                    </div>
+                )}
 
                 <form onSubmit={handleLogin}>
                     <div className="form-group">
                         <label>Email Address</label>
-                        <input className="ledger-input" type="email" placeholder="your@email.com" value={email} onChange={e => setEmail(e.target.value)} />
+                        <input 
+                            className="ledger-input" 
+                            type="email" 
+                            placeholder="name@yourhotel.com" 
+                            value={email} 
+                            onChange={e => setEmail(e.target.value)} 
+                            required
+                        />
                     </div>
                     <div className="form-group">
                         <label>Password</label>
-                        <input className="ledger-input" type="password" placeholder="Your password" value={password} onChange={e => setPassword(e.target.value)} />
+                        <input 
+                            className="ledger-input" 
+                            type="password" 
+                            placeholder="Enter your password" 
+                            value={password} 
+                            onChange={e => setPassword(e.target.value)} 
+                            required
+                        />
                     </div>
                     <button type="submit" className="btn-navy" disabled={loading}>
-                        {loading ? 'Signing in...' : <><Icon name="login" style={{ width: '18px', height: '18px' }} /> Sign In</>}
+                        {loading ? 'Signing in...' : (
+                            <>
+                                <Icon name="login" style={{ width: '18px', height: '18px' }} />
+                                <span>Sign In</span>
+                            </>
+                        )}
                     </button>
                 </form>
 
-                <p className="text-center mt-4" style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
+                <p className="auth-footer-text">
                     Don't have an account?{' '}
                     <a className="link" onClick={onSwitchToRegister}>Register here</a>
                 </p>

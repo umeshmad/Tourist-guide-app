@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { SAVED_PLACES_KEY } from './SavedPlaces';
-import { Text, View, TouchableOpacity, Image, ScrollView, TextInput, FlatList, Linking } from 'react-native';
+import { Text, View, TouchableOpacity, Image, TextInput, FlatList, Linking } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
 import '../global.css';
@@ -114,6 +114,11 @@ const AttractionCard = React.memo(({
                             <Text className="text-gray-900 dark:text-white text-base font-bold" numberOfLines={1}>{item.attraction_name}</Text>
                             <Text className="text-gray-400 dark:text-gray-400 text-xs mt-0.5" numberOfLines={1}>{item.description}</Text>
                             <Text className="text-gray-300 dark:text-gray-500 text-xs mt-0.5">({item.num_reviews} reviews)</Text>
+                            {item.distanceKm != null ? (
+                                <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
+                                    {item.distanceKm} km away{item.outsideRadius ? ' · outside selected radius' : ''}
+                                </Text>
+                            ) : null}
                         </View>
                         <View className="bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-500 rounded-xl px-3 py-1.5">
                             <Text className="text-orange-500 dark:text-orange-400 text-xs font-bold">View</Text>
@@ -274,9 +279,9 @@ const AttractionCard = React.memo(({
 export default function Attraction() {
     const [selected, setSelected] = useState('All');
     const [attraction, setAttraction] = useState([]);
-    const [search, setSearch] = useState('');
     const Route = useRoute();
     const navigation = useNavigation();
+    const [search, setSearch] = useState(Route.params?.search || '');
     const singlePlace = Route.params?.place;
     const [expandId, setExpandId] = useState(null);
     const [savedIds, setSavedIds] = useState(new Set());
@@ -378,7 +383,7 @@ export default function Attraction() {
 
     useEffect(() => {
         if (singlePlace) {
-            setAttraction([singlePlace]);
+            setAttraction(Array.isArray(singlePlace) ? singlePlace : [singlePlace]);
         } else {
             fetchAttraction();
         }
@@ -391,6 +396,12 @@ export default function Attraction() {
             setExpandId(place._id);
         }
     }, [Route.params?.selectAttraction]);
+
+    useEffect(() => {
+        if (Route.params?.search !== undefined) {
+            setSearch(Route.params.search);
+        }
+    }, [Route.params?.search]);
 
     const fetchWeather = useCallback(async (lat, lon, id, name) => {
         try {
@@ -452,21 +463,33 @@ export default function Attraction() {
                 {/* Popular Destinations */}
                 <View className="px-4">
                     <Text className="text-gray-900 dark:text-white font-extrabold text-xl mb-3">Popular Destinations</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                        {populerDestination.map((item, index) => (
-                            <View key={index} className="w-60 rounded-2xl overflow-hidden mr-4 border border-gray-100 dark:border-gray-700 bg-gray-200 dark:bg-gray-700" style={{ height: 176, elevation: isDark ? 0 : 3 }}>
+                    <FlatList
+                        horizontal
+                        data={populerDestination}
+                        keyExtractor={(item, index) => item._id ? item._id.toString() : `${item.attraction_name || 'attraction'}-${index}`}
+                        initialNumToRender={2}
+                        maxToRenderPerBatch={2}
+                        windowSize={3}
+                        removeClippedSubviews
+                        showsHorizontalScrollIndicator={false}
+                        renderItem={({ item }) => (
+                            <View className="w-60 rounded-2xl overflow-hidden mr-4 border border-gray-100 dark:border-gray-700 bg-gray-200 dark:bg-gray-700" style={{ height: 176, elevation: isDark ? 0 : 3 }}>
                                 <ImageWithFallback source={{ uri: proxyImage(item.image_url) }} style={{ position: 'absolute', width: '100%', height: 176 }} resizeMode="cover" />
                                 <View className="absolute top-0 left-0 right-0 bottom-0 bg-black/45 justify-end p-4">
                                     <Text className="text-white text-lg font-bold" numberOfLines={1}>{item.attraction_name}</Text>
                                     <View className="flex-row items-center mt-1">
                                         <Image source={star} className="h-3.5 w-3.5" />
                                         <Text className="text-white text-sm font-semibold pl-1">{item.rating}</Text>
-                                        <Text className="text-gray-300 text-xs pl-2">• 1.2Km away</Text>
+                                        {item.distanceKm != null && Number.isFinite(Number(item.distanceKm)) ? (
+                                            <Text className="text-gray-300 text-xs pl-2">
+                                                • {item.distanceKm} km away{item.outsideRadius ? ' · outside selected radius' : ''}
+                                            </Text>
+                                        ) : null}
                                     </View>
                                 </View>
                             </View>
-                        ))}
-                    </ScrollView>
+                        )}
+                    />
 
                     <View className="pt-5 pb-2">
                         <Text className="text-gray-900 dark:text-white font-extrabold text-xl">All Attractions</Text>
@@ -477,9 +500,9 @@ export default function Attraction() {
                 <FlatList
                     data={attraction}
                     extraData={expandId}
-                    keyExtractor={(item) => item._id ? item._id.toString() : Math.random().toString()}
+                    keyExtractor={(item, index) => item._id ? item._id.toString() : `${item.attraction_name || 'attraction'}-${index}`}
                     renderItem={renderItem}
-                    removeClippedSubviews={false}
+                    removeClippedSubviews
                     maxToRenderPerBatch={3}
                     windowSize={2}
                     initialNumToRender={3}

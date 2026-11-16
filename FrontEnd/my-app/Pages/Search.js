@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Image, Text, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import '../global.css';
@@ -17,6 +17,7 @@ import BASE_URL from '../config';
 import { isLocationEnable } from './locationPref';
 import { getSearchRadius } from './searchRadius';
 import { getUserEmail, logBehaviour } from '../utils/prefUtils';
+import ImageWithFallback from '../components/ImageWithFallback';
 
 export default function Search() {
     const navigation = useNavigation();
@@ -31,44 +32,118 @@ export default function Search() {
     const [popular, setPopular] = useState([]);
     const [suggestions, setSuggestions] = useState([]);
     const [userEmail, setUserEmail] = useState(null);
+    const [searchFocused, setSearchFocused] = useState(false);
+    const [suggestionsLoading, setSuggestionsLoading] = useState(true);
+    const [usingCurrentLocation, setUsingCurrentLocation] = useState(false);
+    const [suggestionLocation, setSuggestionLocation] = useState(null);
+    const [suggestionRadius, setSuggestionRadius] = useState(10);
+    const [suggestionError, setSuggestionError] = useState(null);
+    const [locationNotice, setLocationNotice] = useState(null);
+    const recommendationRequestId = useRef(0);
+    const travelAreaRef = useRef('');
 
-    // Load user email on mount + fetch personalized suggestions
-    useEffect(() => {
-        (async () => {
+    const loadRecommendations = useCallback(async () => {
+        const requestId = ++recommendationRequestId.current;
+        const isCurrentRequest = () => recommendationRequestId.current === requestId;
+
+        setSuggestionsLoading(true);
+        setSuggestions([]);
+        setSuggestionError(null);
+        setUsingCurrentLocation(false);
+        setSuggestionLocation(null);
+        setLocationNotice(null);
+        travelAreaRef.current = '';
+
+        try {
             const email = await getUserEmail();
+            if (!isCurrentRequest()) return;
             setUserEmail(email);
 
-            // Fetch popular attractions (always shown)
-            fetch(`${BASE_URL}/popular`)
-                .then(res => res.json())
-                .then(data => setPopular(Array.isArray(data) ? data : []))
-                .catch(() => setPopular([]));
+            let locationQuery = '';
+            let locationName = null;
+            let locationMessage = null;
+            let radius = 10;
 
-            // Fetch personalized recommendations if logged in
-            if (email) {
-                let locationQuery = '';
-                try {
-                    const enabled = await isLocationEnable();
-                    if (enabled) {
-                        const { status } = await Location.requestForegroundPermissionsAsync();
-                        if (status === 'granted') {
-                            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-                            if (loc?.coords) {
-                                locationQuery = `&lat=${loc.coords.latitude}&lon=${loc.coords.longitude}`;
+            try {
+                const enabled = await isLocationEnable();
+                if (enabled) {
+                    const { status } = await Location.requestForegroundPermissionsAsync();
+                    if (status === 'granted') {
+                        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+                        const latitude = loc?.coords?.latitude;
+                        const longitude = loc?.coords?.longitude;
+
+                        if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+                            radius = Math.min(Math.max(Number(await getSearchRadius()) || 10, 1), 100);
+                            if (!isCurrentRequest()) return;
+                            setUsingCurrentLocation(true);
+                            setSuggestionRadius(radius);
+
+                            try {
+                                const addresses = await Location.reverseGeocodeAsync({ latitude, longitude });
+                                const address = addresses?.[0];
+                                locationName = address?.city || address?.district || address?.subregion || address?.region || '';
+                            } catch (error) {
+                                console.warn('Could not identify the current area for recommendations:', error);
+                                locationName = '';
                             }
+                            if (!isCurrentRequest()) return;
+                            travelAreaRef.current = locationName;
+                            setSuggestionLocation(locationName || 'your location');
+                            locationQuery = `&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&radius=${encodeURIComponent(radius)}`;
+                            if (locationName) locationQuery += `&area=${encodeURIComponent(locationName)}`;
                         }
+                    } else {
+                        locationMessage = 'Allow location access to see recommendations near you.';
                     }
-                } catch (e) {
-                    // Ignore location error, proceed without lat/lon
+                } else {
+                    locationMessage = 'Turn on Location Services in app settings to see nearby recommendations.';
                 }
-
-                fetch(`${BASE_URL}/recommendations/personal?email=${encodeURIComponent(email)}${locationQuery}`)
-                    .then(res => res.json())
-                    .then(data => setSuggestions(Array.isArray(data) ? data : []))
-                    .catch(() => setSuggestions([]));
+            } catch (error) {
+                console.warn('Could not get the current location for recommendations:', error);
+                locationMessage = 'Could not get your location. Check location permission and try again.';
             }
-        })();
+
+            if (!isCurrentRequest()) return;
+
+            if (locationQuery || email) {
+                const response = await fetch(
+                    `${BASE_URL}/recommendations/personal?email=${encodeURIComponent(email || '')}${locationQuery}`
+                );
+                if (!response.ok) throw new Error(`Recommendations request failed (${response.status})`);
+                const data = await response.json();
+                if (isCurrentRequest()) setSuggestions(Array.isArray(data) ? data : []);
+            } else {
+                setLocationNotice(locationMessage || 'Enable location access to see places near you.');
+            }
+        } catch (error) {
+            console.error('Failed to load recommendations:', error);
+            if (isCurrentRequest()) {
+                setSuggestions([]);
+                setSuggestionError('Could not load recommendations. Please try again.');
+            }
+        } finally {
+            if (isCurrentRequest()) setSuggestionsLoading(false);
+        }
     }, []);
+
+    useEffect(() => {
+        let isMounted = true;
+        fetch(`${BASE_URL}/popular`)
+            .then(res => res.json())
+            .then(data => {
+                if (isMounted) setPopular(Array.isArray(data) ? data : []);
+            })
+            .catch(() => {
+                if (isMounted) setPopular([]);
+            });
+
+        loadRecommendations();
+        return () => {
+            isMounted = false;
+            recommendationRequestId.current += 1;
+        };
+    }, [loadRecommendations]);
 
     // Unified search: passes email for preference-ranked results
     const fetchSearchResults = async (query) => {
@@ -78,7 +153,8 @@ export default function Search() {
                 return;
             }
             const emailParam = userEmail ? `&email=${encodeURIComponent(userEmail)}` : '';
-            const res = await fetch(`${BASE_URL}/Search/All?q=${encodeURIComponent(query)}${emailParam}`);
+            const areaParam = travelAreaRef.current ? `&area=${encodeURIComponent(travelAreaRef.current)}` : '';
+            const res = await fetch(`${BASE_URL}/Search/All?q=${encodeURIComponent(query)}${emailParam}${areaParam}`);
             const data = await res.json();
             setSearchResults(data);
         } catch (err) {
@@ -174,12 +250,18 @@ export default function Search() {
             setLoading(true);
             const locationData = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
             const { longitude, latitude } = locationData.coords;
-            const radius = await getSearchRadius();
+            const radius = Math.min(Math.max(Number(await getSearchRadius()) || 10, 1), 100);
             const res = await fetch(`${BASE_URL}/Attractions/nearby?longitude=${longitude}&latitude=${latitude}&radius=${radius}`);
+            if (!res.ok) throw new Error(`Nearby attractions request failed (${res.status})`);
             const data = await res.json();
+            if (!Array.isArray(data)) throw new Error('Nearby attractions response was not a list');
+            if (data.length === 0) {
+                Alert.alert("No attractions found", "There are no attractions with location data available nearby.");
+                return;
+            }
             navigation.navigate("Attraction", { place: data, dayID });
         } catch (err) {
-            console.error(err);
+            console.error('Failed to find attractions near the user:', err);
         } finally {
             setLoading(false);
         }
@@ -187,17 +269,18 @@ export default function Search() {
 
     // Navigate and log the tap as a behaviour event
     const handleAttractionTap = (place) => {
-        logBehaviour(userEmail, place, 'attraction');
+        setSearchFocused(false);
+        logBehaviour(userEmail, place, 'attraction', travelAreaRef.current);
         navigation.navigate("Attraction", { place, dayID });
     };
 
     const handleHotelTap = (hotel) => {
-        logBehaviour(userEmail, hotel, 'hotel');
+        logBehaviour(userEmail, hotel, 'hotel', travelAreaRef.current);
         navigation.navigate("Hotels", { hotels: [hotel], dayID });
     };
 
     const handleRestaurantTap = (r) => {
-        logBehaviour(userEmail, r, 'restaurant');
+        logBehaviour(userEmail, r, 'restaurant', travelAreaRef.current);
         navigation.navigate("Resturants", { resturant: [r], dayID });
     };
 
@@ -205,6 +288,7 @@ export default function Search() {
         searchResults.attractions?.length > 0 ||
         searchResults.hotels?.length > 0 ||
         searchResults.restaurants?.length > 0;
+    const showNearbySuggestions = searchFocused && !search.trim();
 
     return (
         <SafeAreaProvider>
@@ -220,6 +304,10 @@ export default function Search() {
                             placeholderTextColor="#9CA3AF"
                             className="pl-3 text-[15px] flex-1 text-gray-700 dark:text-gray-300"
                             value={search}
+                            onFocus={() => {
+                                setSearchFocused(true);
+                                loadRecommendations();
+                            }}
                             onChangeText={(text) => {
                                 setsearch(text);
                                 fetchSearchResults(text);
@@ -229,12 +317,58 @@ export default function Search() {
                 </View>
 
                 {/* ── Search Results Dropdown ── */}
-                {hasResults && (
+                {(hasResults || showNearbySuggestions) && (
                     <ScrollView
                         className="px-2 mt-1 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 mx-5 absolute top-36 z-50 w-[87%]"
                         style={{ maxHeight: 300, elevation: isDark ? 0 : 8 }}
                         keyboardShouldPersistTaps="handled"
                     >
+                        {showNearbySuggestions && !hasResults && (
+                            <View className="px-3 pt-3 pb-2">
+                                <Text className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase mb-2">
+                                    {usingCurrentLocation
+                                        ? `Near ${suggestionLocation || 'your location'}`
+                                        : userEmail ? 'Suggested for you' : 'Nearby suggestions'}
+                                </Text>
+                                {usingCurrentLocation && suggestions[0]?.outsideRadius && (
+                                    <Text className="text-gray-500 dark:text-gray-400 text-xs mb-1">
+                                        No attractions in range; showing the closest places outside {suggestionRadius} km.
+                                    </Text>
+                                )}
+                                {suggestionsLoading ? (
+                                    <Text className="text-gray-500 dark:text-gray-400 text-sm py-2">Finding places near you...</Text>
+                                ) : suggestions.length > 0 ? (
+                                    suggestions.slice(0, 5).map((place, index) => (
+                                        <TouchableOpacity
+                                            key={`nearby-${place._id || index}`}
+                                            onPress={() => handleAttractionTap(place)}
+                                            className="border-b border-gray-100 dark:border-gray-700 py-2.5"
+                                        >
+                                            <Text className="text-gray-800 dark:text-gray-200 text-sm font-semibold">
+                                                {place.attraction_name}
+                                            </Text>
+                                            <Text className="text-gray-400 text-xs mt-0.5">
+                                                {place.city}
+                                                {place.distanceKm != null
+                                                    ? ` · ${place.distanceKm} km away${place.outsideRadius ? ` · outside ${suggestionRadius} km` : ''}`
+                                                    : ''}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))
+                                ) : suggestionError ? (
+                                    <Text className="text-gray-500 dark:text-gray-400 text-sm py-2">{suggestionError}</Text>
+                                ) : usingCurrentLocation ? (
+                                    <Text className="text-gray-500 dark:text-gray-400 text-sm py-2">
+                                        No attractions found within {suggestionRadius} km of {suggestionLocation || 'your location'}.
+                                    </Text>
+                                ) : (
+                                    <Text className="text-gray-500 dark:text-gray-400 text-sm py-2">
+                                        {locationNotice || 'Enable location access to see places near you.'}
+                                    </Text>
+                                )}
+                            </View>
+                        )}
+
                         {/* Attractions */}
                         {searchResults.attractions?.length > 0 && (
                             <View className="px-3 pt-2">
@@ -352,7 +486,7 @@ export default function Search() {
                                     className="rounded-2xl overflow-hidden mr-3 relative w-44"
                                     style={{ elevation: isDark ? 0 : 4 }}
                                 >
-                                    <Image
+                                    <ImageWithFallback
                                         source={{ uri: place.image_url }}
                                         style={{ width: '100%', height: 144 }}
                                         resizeMode="cover"
@@ -423,26 +557,42 @@ export default function Search() {
                         </View>
                     </View>
 
-                    {/* ── Suggested For You (real preference-matched data) ── */}
+                    {/* ── Location-aware suggestions ── */}
                     <View className="px-5 pt-5">
                         <View className="flex-row items-center mb-3">
                             <Text className="text-lg font-bold text-gray-900 dark:text-white flex-1">
-                                {userEmail ? 'Suggested for you' : 'Top Picks'}
+                                {usingCurrentLocation
+                                    ? `Near ${suggestionLocation || 'your location'}`
+                                    : userEmail ? 'Suggested for you' : 'Nearby recommendations'}
                             </Text>
-                            {userEmail && (
+                            {usingCurrentLocation && (
                                 <View className="bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 rounded-full flex-row items-center">
                                     <Image source={sparkle} className="w-2.5 h-2.5 mr-1" style={{ tintColor: '#2563eb' }} />
-                                    <Text className="text-blue-600 dark:text-blue-400 text-[10px] font-bold">Based on your preferences</Text>
+                                    <Text className="text-blue-600 dark:text-blue-400 text-[10px] font-bold">
+                                        {`${suggestionRadius} km radius${userEmail ? ' · recent activity' : ''}`}
+                                    </Text>
                                 </View>
                             )}
                         </View>
                     </View>
 
                     <View className="px-5">
-                        {suggestions.length > 0 ? (
-                            suggestions.map((place, index) => (
+                        {suggestionsLoading ? (
+                            <Text className="text-gray-500 dark:text-gray-400 text-sm py-3">
+                                {usingCurrentLocation ? 'Finding places near you...' : 'Loading suggestions...'}
+                            </Text>
+                        ) : suggestionError ? (
+                            <Text className="text-gray-500 dark:text-gray-400 text-sm py-3">{suggestionError}</Text>
+                        ) : suggestions.length > 0 ? (
+                            <>
+                            {suggestions[0]?.outsideRadius && (
+                                <Text className="text-gray-500 dark:text-gray-400 text-sm mb-3">
+                                    No attractions within {suggestionRadius} km. Showing the closest places instead.
+                                </Text>
+                            )}
+                            {suggestions.map((place, index) => (
                                 <TouchableOpacity
-                                    key={index}
+                                    key={place._id || index}
                                     className="mb-3"
                                     activeOpacity={0.8}
                                     onPress={() => handleAttractionTap(place)}
@@ -451,7 +601,7 @@ export default function Search() {
                                         style={{ elevation: isDark ? 0 : 3 }}>
                                         <View className="relative">
                                             {place.image_url ? (
-                                                <Image
+                                                <ImageWithFallback
                                                     source={{ uri: place.image_url }}
                                                     style={{ width: 64, height: 64, borderRadius: 12 }}
                                                     resizeMode="cover"
@@ -474,6 +624,9 @@ export default function Search() {
                                             </Text>
                                             <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">
                                                 {place.category} · {place.city}
+                                                {place.distanceKm != null
+                                                    ? ` · ${place.distanceKm} km away${place.outsideRadius ? ` · outside radius` : ''}`
+                                                    : ''}
                                             </Text>
                                             {place.preferenceMatch && (
                                                 <View className="flex-row items-center mt-1">
@@ -490,40 +643,16 @@ export default function Search() {
                                         </View>
                                     </View>
                                 </TouchableOpacity>
-                            ))
+                            ))}
+                            </>
+                        ) : usingCurrentLocation ? (
+                            <Text className="text-gray-500 dark:text-gray-400 text-sm py-3">
+                                No attractions found within {suggestionRadius} km of {suggestionLocation || 'your location'}. Increase the search radius in Settings to see more nearby places.
+                            </Text>
                         ) : (
-                            // Fallback: show popular picks while suggestions load
-                            popular.slice(0, 3).map((place, index) => (
-                                <TouchableOpacity
-                                    key={index}
-                                    className="mb-3"
-                                    activeOpacity={0.8}
-                                    onPress={() => handleAttractionTap(place)}
-                                >
-                                    <View className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl flex-row p-3 items-center"
-                                        style={{ elevation: isDark ? 0 : 3 }}>
-                                        {place.image_url ? (
-                                            <Image source={{ uri: place.image_url }} style={{ width: 64, height: 64, borderRadius: 12 }} resizeMode="cover" />
-                                        ) : (
-                                            <View className="h-16 w-16 rounded-xl bg-gray-100 dark:bg-gray-700 justify-center items-center">
-                                                <Image source={Locationping} className="h-7 w-7 opacity-40" />
-                                            </View>
-                                        )}
-                                        <View className="flex-1 pl-3 justify-center">
-                                            <Text className="text-gray-900 dark:text-white font-bold text-base" numberOfLines={1}>
-                                                {place.attraction_name}
-                                            </Text>
-                                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">{place.city}</Text>
-                                        </View>
-                                        <View className="items-center bg-amber-50 dark:bg-amber-900/30 px-2.5 py-1.5 rounded-xl">
-                                            <Image source={Star} className="h-3.5 w-3.5 mb-0.5" />
-                                            <Text className="text-amber-600 dark:text-amber-400 font-bold text-xs">
-                                                {place.rating || 'N/A'}
-                                            </Text>
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-                            ))
+                            <Text className="text-gray-500 dark:text-gray-400 text-sm py-3">
+                                {locationNotice || 'Enable location access to see places near you.'}
+                            </Text>
                         )}
                     </View>
 

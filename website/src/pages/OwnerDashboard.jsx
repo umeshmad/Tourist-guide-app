@@ -357,7 +357,7 @@ export default function OwnerDashboard({ user, onLogout }) {
             {/* Main */}
             <div className="main-content">
                 <header className="topbar">
-                    <div className="title">Ceylon Compass — Hotel Portal</div>
+                    <div className="title">Hotel Owner Portal</div>
                     <button className="sign-out" onClick={onLogout}>
                         Sign Out <Icon name="logout" style={{ width: '18px', height: '18px' }} />
                     </button>

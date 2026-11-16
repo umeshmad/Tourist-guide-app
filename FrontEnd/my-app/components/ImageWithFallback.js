@@ -8,10 +8,16 @@ export default function ImageWithFallback({
     accessibilityLabel,
     ...imageProps
 }) {
-    const uri = source?.uri;
-    const [failedUri, setFailedUri] = useState(null);
+    const rawUri = source?.uri;
+    const trimmedUri = typeof rawUri === 'string'
+        ? rawUri.trim().replace(/^["']|["']$/g, '')
+        : '';
+    const uri = trimmedUri.startsWith('//') ? `https:${trimmedUri}` : trimmedUri;
+    const [retryState, setRetryState] = useState({ uri: null, count: 0 });
+    const retryCount = retryState.uri === uri ? retryState.count : 0;
+    const maxRetries = 2;
 
-    if (!uri || failedUri === uri) {
+    if (!uri || uri === 'null' || uri === 'undefined' || retryCount > maxRetries) {
         return (
             <View
                 className={className}
@@ -27,10 +33,17 @@ export default function ImageWithFallback({
             {...imageProps}
             className={className}
             style={style}
+            resizeMethod={imageProps.resizeMethod || 'resize'}
             source={{ uri }}
+            key={`${uri}:${retryCount}`}
             onError={(event) => {
-                console.warn('Failed to load remote image:', event.nativeEvent?.error);
-                setFailedUri(uri);
+                if (retryCount >= maxRetries) {
+                    console.warn('Failed to load remote image:', event.nativeEvent?.error);
+                }
+                setRetryState((previous) => ({
+                    uri,
+                    count: previous.uri === uri ? previous.count + 1 : 1,
+                }));
             }}
         />
     );

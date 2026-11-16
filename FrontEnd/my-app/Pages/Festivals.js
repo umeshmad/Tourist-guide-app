@@ -16,6 +16,7 @@ import linkIcon from '../assets/link_slate.png';
 import searchIcon from '../assets/search.png';
 import closeIcon from '../assets/close.png';
 import star from '../assets/star.png';
+import ImageWithFallback from '../components/ImageWithFallback';
 import KandyEsalaPerahera from '../assets/KandyEsalaPerahera.jpg';
 import KatharagamaFestival from '../assets/KatharagamaFestival.jpg';
 import DuruthPerehara from '../assets/DuruthPerehara.jpg';
@@ -344,7 +345,7 @@ export default function Festivals({ navigation }) {
                                                             {(nearbymap[fest.id] && nearbymap[fest.id].length > 0) ? nearbymap[fest.id].map((attraction, i) => (
                                                                 <View key={i} className="pl-6">
                                                                     <View className="bg-white dark:bg-gray-800 h-80 w-64 rounded-xl overflow-hidden relative border border-gray-100 dark:border-gray-700">
-                                                                        <Image source={{ uri: proxyImage(attraction.image_url) }} style={{ width: '100%', height: 144 }} resizeMode="cover" />
+                                                                        <ImageWithFallback source={{ uri: proxyImage(attraction.image_url) }} style={{ width: '100%', height: 144 }} resizeMode="cover" />
                                                                         <View className="left-0 right-0 top-[50%] bg-white dark:bg-gray-800 rounded-b-xl bottom-0 absolute">
                                                                             <Text className="text-black dark:text-white text-l font-bold pt-2 pl-4">{attraction.attraction_name}</Text>
                                                                             <View className="flex-row py-2 pl-4">

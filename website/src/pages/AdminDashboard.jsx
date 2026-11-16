@@ -81,7 +81,7 @@ export default function AdminDashboard({ onLogout }) {
             {/* Main */}
             <div className="main-content">
                 <header className="topbar">
-                    <div className="title">Ceylon Compass — Admin</div>
+                    <div className="title">Admin Portal</div>
                     <button className="sign-out" onClick={onLogout}>
                         Sign Out <Icon name="logout" style={{ width: '18px', height: '18px' }} />
                     </button>

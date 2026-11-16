@@ -22,6 +22,7 @@ import KatharagamaFestival from '../assets/KatharagamaFestival.jpg';
 import Camara from '../assets/wireless.png';
 import BASE_URL from "../config";
 import { openGoogleReviews, subscribeRatingUpdate } from '../utils/reviewUtils';
+import ImageWithFallback from '../components/ImageWithFallback';
 
 const RECOMMENDED = [
     {
@@ -467,7 +468,7 @@ export default function Explore() {
                                     <View key={i} className="bg-white dark:bg-gray-800 border border-slate-100 dark:border-gray-700 rounded-3xl overflow-hidden mb-4 shadow-sm" style={{ elevation: isDark ? 0 : 2 }}>
                                         {/* Card Cover */}
                                         <View className="relative h-44 w-full bg-slate-100 dark:bg-gray-700">
-                                            <Image source={{ uri: place.image }} className="w-full h-full" style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                                            <ImageWithFallback source={{ uri: place.image }} className="w-full h-full" style={{ width: '100%', height: '100%' }} resizeMode="cover" />
 
                                             {/* Top badges */}
                                             <View className="absolute top-3 left-3 bg-slate-900/75 rounded-full px-3 py-1">
@@ -501,7 +502,9 @@ export default function Explore() {
                     {/* Recommended */}
                     <View className="flex-row justify-between items-center px-5 pt-8 pb-1">
                         <Text className="text-lg font-bold text-gray-900 dark:text-white">Recommended Attractions</Text>
-                        <Text className="text-blue-500 dark:text-blue-400 font-medium text-sm">See All</Text>
+                        <TouchableOpacity onPress={() => navigation.navigate("Attraction")} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                            <Text className="text-blue-500 dark:text-blue-400 font-medium text-sm">See All</Text>
+                        </TouchableOpacity>
                     </View>
 
                     <View className="px-5 mt-3">
@@ -513,7 +516,7 @@ export default function Explore() {
                                     <View key={i} className="bg-white dark:bg-gray-800 border-2 border-blue-500 rounded-3xl overflow-hidden mb-5" style={{ elevation: isDark ? 0 : 4 }}>
                                         {/* Expanded Image Cover */}
                                         <View className="relative w-full h-52 bg-gray-200 dark:bg-gray-700">
-                                            <Image source={{ uri: item.uri }} className="w-full h-full" style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                                            <ImageWithFallback source={{ uri: item.uri }} className="w-full h-full" style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                                             <View className="absolute inset-0 bg-black" style={{ opacity: 0.35 }} />
 
                                             {/* Category Tag */}
@@ -639,7 +642,7 @@ export default function Explore() {
                             return (
                                 <View key={i} className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl overflow-hidden mb-4" style={{ elevation: isDark ? 0 : 3 }}>
                                     <TouchableOpacity activeOpacity={0.9} onPress={() => setExpandedRecIndex(i)}>
-                                        <Image source={{ uri: item.uri }} className="w-full h-44" style={{ width: '100%', height: 176 }} resizeMode="cover" />
+                                        <ImageWithFallback source={{ uri: item.uri }} className="w-full h-44" style={{ width: '100%', height: 176 }} resizeMode="cover" />
                                     </TouchableOpacity>
                                     <View className="p-4">
                                         <View className="flex-row justify-between items-center mb-1.5">

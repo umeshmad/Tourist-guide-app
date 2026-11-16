@@ -15,6 +15,7 @@ import star from '../assets/star.png';
 import trashbin from '../assets/trashbin.png';
 import drop from '../assets/drop.png';
 import { openGoogleReviews } from '../utils/reviewUtils';
+import ImageWithFallback from '../components/ImageWithFallback';
 
 export const SAVED_PLACES_KEY = 'savedPlaces';
 
@@ -76,7 +77,7 @@ export default function SavedPlaces() {
             {/* Thumbnail */}
             <View className="bg-gray-200 dark:bg-gray-700" style={{ width: 96, height: 96 }}>
                 {item.image_url ? (
-                    <Image
+                    <ImageWithFallback
                         source={{ uri: proxyImage(item.image_url) }}
                         style={{ width: 96, height: 96 }}
                         resizeMode="cover"

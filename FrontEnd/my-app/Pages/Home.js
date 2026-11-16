@@ -23,6 +23,7 @@ import moneyExchange from '../assets/moneyExchange.png';
 import Camara from '../assets/wireless.png';
 import BASE_URL from '../config';
 import { openGoogleReviews } from '../utils/reviewUtils';
+import ImageWithFallback from '../components/ImageWithFallback';
 
 
 // Real place
@@ -38,6 +39,111 @@ const POPULAR = [
   { name: 'Colosseum', sub: 'Rome, Italy', rating: '4.8 ★', ratingBg: 'bg-amber-50 dark:bg-amber-900/40', ratingText: 'text-amber-500 dark:text-amber-400', uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Colosseo_2020.jpg/400px-Colosseo_2020.jpg' },
   { name: 'Grand Canyon', sub: 'Arizona, USA', rating: '4.7 ★', ratingBg: 'bg-emerald-50 dark:bg-emerald-900/40', ratingText: 'text-emerald-500 dark:text-emerald-400', uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Grand_Canyon_view_from_Pima_Point_2010.jpg/400px-Grand_Canyon_view_from_Pima_Point_2010.jpg' },
 ];
+
+function WeatherAlertBanner({ alerts, alertsExpanded, setAlertsExpanded, showAllAlerts, setShowAllAlerts, isDark }) {
+  if (!alerts || alerts.length === 0) return null;
+
+  const topLevel = alerts[0]?.level;
+  const borderColor = topLevel === 'red' ? '#FCA5A5' : topLevel === 'amber' ? '#FCD34D' : '#FDE68A';
+  const bgColor = isDark
+    ? (topLevel === 'red' ? 'rgba(127,29,29,0.45)' : topLevel === 'amber' ? 'rgba(120,53,15,0.45)' : 'rgba(113,63,18,0.45)')
+    : (topLevel === 'red' ? '#FEF2F2' : topLevel === 'amber' ? '#FFFBEB' : '#FEFCE8');
+
+  if (!alertsExpanded) {
+    return (
+      <TouchableOpacity
+        onPress={() => setAlertsExpanded(true)}
+        activeOpacity={0.8}
+        className="mx-4 mt-3 rounded-xl px-4 py-2.5 border flex-row items-center justify-between shadow-sm"
+        style={{ borderColor, backgroundColor: bgColor }}
+      >
+        <View className="flex-row items-center flex-1">
+          <Image source={crisis} style={{ width: 16, height: 16 }} />
+          <Text className="ml-2 font-bold text-xs text-gray-800 dark:text-gray-100">
+            Weather Alerts · Sri Lanka
+          </Text>
+          <View className={`ml-2 px-2 py-0.5 rounded-full ${topLevel === 'red' ? 'bg-red-500' : topLevel === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'}`}>
+            <Text className="text-white text-[10px] font-bold">{alerts.length} districts</Text>
+          </View>
+        </View>
+        <View className="flex-row items-center">
+          <Text className="text-blue-600 dark:text-blue-400 text-xs font-bold mr-1">View Alerts</Text>
+          <Text className="text-blue-600 dark:text-blue-400 text-xs font-bold">▼</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+
+  const displayedAlerts = showAllAlerts ? alerts : alerts.slice(0, 5);
+
+  return (
+    <View
+      className="mx-4 mt-3 rounded-2xl overflow-hidden border shadow-sm"
+      style={{ borderColor, backgroundColor: bgColor }}
+    >
+      {/* Banner Header */}
+      <View className="flex-row items-center justify-between px-4 py-2.5 border-b" style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
+        <View className="flex-row items-center flex-1">
+          <Image source={crisis} style={{ width: 18, height: 18 }} />
+          <Text className="ml-2 font-bold text-sm text-gray-800 dark:text-gray-100">Weather Alerts · Sri Lanka</Text>
+          <View className={`ml-2 px-2 py-0.5 rounded-full ${topLevel === 'red' ? 'bg-red-500' : topLevel === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'}`}>
+            <Text className="text-white text-[10px] font-bold">{alerts.length} district{alerts.length !== 1 ? 's' : ''}</Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          onPress={() => setAlertsExpanded(false)}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          activeOpacity={0.7}
+          className="flex-row items-center bg-black/5 dark:bg-white/10 px-2.5 py-1 rounded-full"
+        >
+          <Text className="text-gray-600 dark:text-gray-300 text-xs font-semibold mr-1">Hide</Text>
+          <Text className="text-gray-500 dark:text-gray-400 text-xs font-bold">✕</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Alert Rows */}
+      <ScrollView
+        nestedScrollEnabled={true}
+        showsVerticalScrollIndicator={true}
+        style={showAllAlerts ? { maxHeight: 280 } : undefined}
+      >
+        {displayedAlerts.map((alert, i) => (
+          <View
+            key={i}
+            className="flex-row items-start px-4 py-2.5"
+            style={i < displayedAlerts.length - 1 ? { borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)' } : {}}
+          >
+            {/* Level pill */}
+            <View className={`rounded-full px-2 py-0.5 mr-3 mt-0.5 ${alert.level === 'red' ? 'bg-red-500' : alert.level === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'}`}>
+              <Text className="text-white text-[9px] font-bold uppercase">{alert.level}</Text>
+            </View>
+            <View className="flex-1">
+              <Text className="text-gray-800 dark:text-gray-100 text-xs font-bold">{alert.district}</Text>
+              <Text className="text-gray-500 dark:text-gray-400 text-[11px] leading-4 mt-0.5">{alert.message}</Text>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* Expand / Collapse to read all warnings */}
+      {alerts.length > 5 && (
+        <TouchableOpacity
+          onPress={() => setShowAllAlerts(prev => !prev)}
+          activeOpacity={0.7}
+          className="px-4 py-2.5 border-t flex-row items-center justify-between"
+          style={{ borderColor: 'rgba(0,0,0,0.06)', backgroundColor: 'rgba(0,0,0,0.02)' }}
+        >
+          <Text className="text-blue-600 dark:text-blue-400 text-xs font-bold">
+            {showAllAlerts ? '▲ Show fewer (top 5)' : `▼ Read all warnings (${alerts.length} districts)`}
+          </Text>
+          <Text className="text-gray-500 dark:text-gray-400 text-[11px] font-medium">
+            {showAllAlerts ? 'Showing all' : `+${alerts.length - 5} more districts`}
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
 
 export default function Home() {
   const navigation = useNavigation();
@@ -68,7 +174,8 @@ export default function Home() {
   };
 
   const [alerts, setAlerts] = useState([]);
-  const [alertsVisible, setAlertsVisible] = useState(true);
+  const [alertsExpanded, setAlertsExpanded] = useState(true);
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
 
   const handleLkrChange = (val) => {
     setLkrAmount(val);
@@ -198,62 +305,15 @@ export default function Home() {
           </View>
         </TouchableOpacity>
 
-        {/* ── District Weather Alert Banner (sticky, dismissible) ── */}
-        {alertsVisible && alerts.length > 0 && (
-          <View
-            className="mx-4 mt-3 rounded-2xl overflow-hidden border"
-            style={{
-              borderColor: alerts[0]?.level === 'red' ? '#FCA5A5' : alerts[0]?.level === 'amber' ? '#FCD34D' : '#FDE68A',
-              backgroundColor: isDark
-                ? (alerts[0]?.level === 'red' ? 'rgba(127,29,29,0.5)' : alerts[0]?.level === 'amber' ? 'rgba(120,53,15,0.5)' : 'rgba(113,63,18,0.5)')
-                : (alerts[0]?.level === 'red' ? '#FEF2F2' : alerts[0]?.level === 'amber' ? '#FFFBEB' : '#FEFCE8'),
-            }}
-          >
-            {/* Banner Header */}
-            <View className="flex-row items-center justify-between px-4 py-2.5 border-b" style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
-              <View className="flex-row items-center">
-                <Image source={crisis} style={{ width: 18, height: 18 }} />
-                <Text className="ml-2 font-bold text-sm text-gray-800 dark:text-gray-100">Weather Alerts · Sri Lanka</Text>
-                <View className={`ml-2 px-2 py-0.5 rounded-full ${alerts[0]?.level === 'red' ? 'bg-red-500' : alerts[0]?.level === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'
-                  }`}>
-                  <Text className="text-white text-[10px] font-bold">{alerts.length} district{alerts.length !== 1 ? 's' : ''}</Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                onPress={() => setAlertsVisible(false)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                activeOpacity={0.7}
-              >
-                <Text className="text-gray-400 dark:text-gray-400 text-lg font-bold">✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Alert Rows – show up to 5 */}
-            {alerts.slice(0, 5).map((alert, i) => (
-              <View
-                key={i}
-                className="flex-row items-start px-4 py-2.5"
-                style={i < Math.min(alerts.length, 5) - 1 ? { borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)' } : {}}
-              >
-                {/* Level pill */}
-                <View className={`rounded-full px-2 py-0.5 mr-3 mt-0.5 ${alert.level === 'red' ? 'bg-red-500' : alert.level === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'
-                  }`}>
-                  <Text className="text-white text-[9px] font-bold uppercase">{alert.level}</Text>
-                </View>
-                <View className="flex-1">
-                  <Text className="text-gray-800 dark:text-gray-100 text-xs font-bold">{alert.district}</Text>
-                  <Text className="text-gray-500 dark:text-gray-400 text-[11px] leading-4 mt-0.5">{alert.message}</Text>
-                </View>
-              </View>
-            ))}
-
-            {alerts.length > 5 && (
-              <View className="px-4 pb-2">
-                <Text className="text-gray-400 dark:text-gray-500 text-[11px]">+{alerts.length - 5} more districts affected</Text>
-              </View>
-            )}
-          </View>
-        )}
+        {/* ── District Weather Alert Banner (sticky, collapsible, expandable) ── */}
+        <WeatherAlertBanner
+          alerts={alerts}
+          alertsExpanded={alertsExpanded}
+          setAlertsExpanded={setAlertsExpanded}
+          showAllAlerts={showAllAlerts}
+          setShowAllAlerts={setShowAllAlerts}
+          isDark={isDark}
+        />
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
 
@@ -261,21 +321,29 @@ export default function Home() {
           <View className="mt-6 px-5">
             <View className="flex-row justify-between items-center">
               <Text className="font-bold text-lg text-gray-900 dark:text-white">Featured Destinations</Text>
-              <Text className="text-blue-500 dark:text-blue-400 text-sm font-medium">See all</Text>
+              <TouchableOpacity onPress={() => navigation.navigate("Attraction")} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Text className="text-blue-500 dark:text-blue-400 text-sm font-medium">See all</Text>
+              </TouchableOpacity>
             </View>
           </View>
 
           <View className="h-48 mt-3">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
               {FEATURED.map((item, i) => (
-                <View key={i} className="w-52 h-44 mr-3 rounded-2xl overflow-hidden relative" style={{ elevation: isDark ? 0 : 4 }}>
-                  <Image source={{ uri: item.uri }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
+                <TouchableOpacity
+                  key={i}
+                  activeOpacity={0.88}
+                  onPress={() => navigation.navigate("Attraction", { search: item.name.split(' ')[0] })}
+                  className="w-52 h-44 mr-3 rounded-2xl overflow-hidden relative"
+                  style={{ elevation: isDark ? 0 : 4 }}
+                >
+                  <ImageWithFallback source={{ uri: item.uri }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
                   <View className="absolute inset-0 bg-black/35" />
                   <View className="absolute bottom-0 left-0 right-0 p-4">
                     <Text className="text-white font-bold text-base">{item.name}</Text>
                     <Text className="text-white/80 text-xs mt-0.5">{item.sub}</Text>
                   </View>
-                </View>
+                </TouchableOpacity>
               ))}
             </ScrollView>
           </View>
@@ -388,7 +456,7 @@ export default function Home() {
 
                 return (
                   <View key={i} className="bg-white dark:bg-gray-800 p-3 rounded-2xl mb-3 flex-row items-center border border-gray-100 dark:border-gray-700" style={{ elevation: isDark ? 0 : 3 }}>
-                    <Image source={{ uri: item.image_url }} className="mr-3" style={{ width: 64, height: 64, borderRadius: 12 }} resizeMode="cover" />
+                    <ImageWithFallback source={{ uri: item.image_url }} className="mr-3" style={{ width: 64, height: 64, borderRadius: 12 }} resizeMode="cover" />
                     <View className="flex-1">
                       <Text className="text-base font-bold text-gray-900 dark:text-white">{item.attraction_name}</Text>
                       <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">{item.city}, {item.province}</Text>

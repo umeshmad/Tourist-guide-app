@@ -1,0 +1,22 @@
+==================================================
+   Hotel Management & Admin Portal Credentials
+==================================================
+
+[ HOTEL OWNER LOGIN ]
+--------------------------------------------------
+Portal URL: http://localhost:5173/
+Name:       Umesh Maduwantha Hewainna
+Email:      kumdu284@gmail.com
+Password:   12345678
+Phone:      +94704317659
+Status:     Approved (Active)
+
+
+[ ADMIN ACCESS ]
+--------------------------------------------------
+Portal URL:     http://localhost:5173/#admin
+Admin Password: admin123
+Description:    Enter this password to access the Admin Panel 
+                to approve new hotel owners and hotel listings.
+
+==================================================

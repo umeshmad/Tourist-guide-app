@@ -39,6 +39,21 @@ app.post("/upload/image", upload.single("image"), (req, res) => {
 const dns = require("dns");
 const { features } = require("process");
 const turf = require("@turf/turf");
+const {
+  getdistancekm,
+  filterAttractionsByLocation,
+  getNearestAttractions,
+} = require("./locationRecommendations");
+const {
+  TRAVEL_HISTORY_RETENTION_MS,
+  normalizeTravelArea,
+  getTravelHistoryExpiryDate,
+  combineBehaviourMaps,
+} = require("./travelHistory");
+const {
+  buildPreferenceWeights,
+  applyPreferenceFallback,
+} = require("./recommendationPreferences");
 const uri = "mongodb+srv://umeshmaduwantha:Passivevoice%4010@cluster0.oymmo9e.mongodb.net/yourDatabaseName?retryWrites=true&w=majority&appName=Cluster0";
 const client = new MongoClient(uri);
 let db;
@@ -50,6 +65,24 @@ async function mongodbconnect() {
     await client.connect();
     db = client.db("Tourust_giude_app");
     console.log("MongoDB Connected");
+    try {
+      await Promise.all([
+        db.collection("Travel_Area_History").createIndex(
+          { email: 1, areaKey: 1, visitDate: 1 },
+          { unique: true }
+        ),
+        db.collection("Travel_Area_History").createIndex(
+          { expiresAt: 1 },
+          { expireAfterSeconds: 0 }
+        ),
+        db.collection("Behaviour_Logs").createIndex(
+          { travelAreaExpiresAt: 1 },
+          { expireAfterSeconds: 0 }
+        ),
+      ]);
+    } catch (indexError) {
+      console.error("Travel history retention index setup failed:", indexError);
+    }
   } catch (err) {
     console.error(err);
   }
@@ -69,18 +102,6 @@ async function getRouteGeometry(startPoint, endPoint) {
   if (!data.routes || data.routes.length === 0) return null;
   return data.routes[0].geometry;
 }
-const getdistancekm = (lat1, lng1, lat2, lng2) => {
-  const R = 6371;
-  const dLat = (lat2 - lat1) * (Math.PI / 180);
-  const dLng = (lng2 - lng1) * (Math.PI / 180);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * (Math.PI / 180)) *
-    Math.cos(lat2 * (Math.PI / 180)) *
-    Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-};
-
 app.get("/search", async (req, res) => {
   try {
     const query = req.query.q?.trim();
@@ -247,27 +268,30 @@ app.get("/Resturants/nearby", async (req, res) => {
 app.get("/Attractions/nearby", async (req, res) => {
   try {
     //both 'latitude/longitude' AND 'lat/lon'
-    const lat = req.query.latitude || req.query.lat;
-    const lon = req.query.longitude || req.query.lon;
-    const radius = req.query.radius || 10;
-
-    if (!lat || !lon) {
+    const lat = req.query.latitude ?? req.query.lat;
+    const lon = req.query.longitude ?? req.query.lon;
+    if (lat === undefined || lon === undefined) {
       return res.json([]);
     }
 
     const userLat = parseFloat(lat);
     const userLon = parseFloat(lon);
-    const maxRadius = parseFloat(radius);
+    if (!Number.isFinite(userLat) || userLat < -90 || userLat > 90 ||
+      !Number.isFinite(userLon) || userLon < -180 || userLon > 180) {
+      return res.status(400).json({ error: "Valid latitude and longitude are required" });
+    }
+
+    const requestedRadius = Number.parseFloat(req.query.radius);
+    const maxRadius = Number.isFinite(requestedRadius) && requestedRadius > 0
+      ? Math.min(requestedRadius, 100)
+      : 10;
 
     const allAttraction = await db.collection("Attraction_places").find({}).toArray();
 
-    const nearby = allAttraction
-      .map((attraction) => ({
-        ...attraction,
-        distanceKm: (getdistancekm(userLat, userLon, attraction.latitude, attraction.longitude).toFixed(2))
-      }))
-      .filter((attraction) => attraction.distanceKm <= maxRadius)
-      .sort((a, b) => a.distanceKm - b.distanceKm);
+    let nearby = filterAttractionsByLocation(allAttraction, userLat, userLon, maxRadius);
+    if (nearby.length === 0) {
+      nearby = getNearestAttractions(allAttraction, userLat, userLon);
+    }
 
     res.json(nearby);
   } catch (err) {
@@ -681,6 +705,9 @@ function extractItemCategoryTypes(placeOrText) {
   if (/\b(temple|temples|ancient|ruin|ruins|heritage|stupa|fort|museum|monument|dagoba)\b/i.test(text)) {
     types.add('heritage');
   }
+  if (/\b(nature|forest|rainforest|wildlife|safari|national park|reserve|bird sanctuary)\b/i.test(text)) {
+    types.add('nature');
+  }
 
   if (types.size === 0) {
     types.add('general');
@@ -693,6 +720,7 @@ function classifyRegion(place) {
   if (types.includes('coastal')) return 'coastal';
   if (types.includes('hill')) return 'hill';
   if (types.includes('heritage')) return 'heritage';
+  if (types.includes('nature')) return 'nature';
   return 'inland';
 }
 
@@ -812,6 +840,7 @@ app.get("/Search/All", async (req, res) => {
   try {
     const query = req.query.q?.trim();
     const email = req.query.email;
+    const travelAreaKey = normalizeTravelArea(req.query.area);
     if (!query) return res.json({ attractions: [], hotels: [], restaurants: [] });
 
     // Load preferences + behaviour logs in parallel
@@ -825,6 +854,7 @@ app.get("/Search/All", async (req, res) => {
       // Automatically log search query to Behaviour_Logs so search history is persisted
       if (query.length >= 3) {
         const queryTypes = extractItemCategoryTypes(query);
+        const timestamp = new Date();
         db.collection('Behaviour_Logs').insertOne({
           email,
           itemId: `search_${query.toLowerCase()}`,
@@ -832,12 +862,27 @@ app.get("/Search/All", async (req, res) => {
           itemType: 'search',
           itemCategory: query.toLowerCase(),
           regionType: queryTypes[0] || 'inland',
-          timestamp: new Date()
-        }).catch(() => {});
+          ...(travelAreaKey ? {
+            travelAreaKey,
+            travelAreaExpiresAt: getTravelHistoryExpiryDate(timestamp),
+          } : {}),
+          timestamp,
+        }).catch((error) => console.error('Search behavior log error:', error));
       }
 
       const logs = await db.collection('Behaviour_Logs').find({ email, timestamp: { $gte: since } }).toArray();
       ({ categoryWeights, regionWeights } = buildBehaviourMaps(logs));
+      if (travelAreaKey) {
+        const areaLogs = await db.collection('Behaviour_Logs').find({
+          email,
+          travelAreaKey,
+          timestamp: { $gte: new Date(Date.now() - TRAVEL_HISTORY_RETENTION_MS) },
+        }).toArray();
+        ({ categoryWeights, regionWeights } = combineBehaviourMaps(
+          { categoryWeights, regionWeights },
+          buildBehaviourMaps(areaLogs)
+        ));
+      }
     }
 
     const regexFilter = { $regex: query, $options: 'i' };
@@ -932,9 +977,11 @@ app.post("/log/behaviour", async (req, res) => {
     const {
       email, itemId, itemName, itemType,
       itemCategory, itemEnvironment,
-      itemAttractionType, itemCity, itemProvince
+      itemAttractionType, itemCity, itemProvince, travelArea
     } = req.body;
     if (!email || !itemId) return res.status(400).json({ error: 'Missing required fields' });
+    const travelAreaKey = normalizeTravelArea(travelArea);
+    const timestamp = new Date();
 
     // Derive the region of the tapped attraction
     const regionType = classifyRegion({
@@ -954,7 +1001,11 @@ app.post("/log/behaviour", async (req, res) => {
       // Location-context fields
       regionType,
       sourceRegion: itemCity || itemProvince || '',
-      timestamp: new Date(),
+      ...(travelAreaKey ? {
+        travelAreaKey,
+        travelAreaExpiresAt: getTravelHistoryExpiryDate(timestamp),
+      } : {}),
+      timestamp,
     });
     res.json({ success: true, regionType });
   } catch (err) {
@@ -966,21 +1017,73 @@ app.post("/log/behaviour", async (req, res) => {
 app.get("/recommendations/personal", async (req, res) => {
   try {
     const email = req.query.email;
-    if (!email) return res.json([]);
+    const targetCity = typeof req.query.city === 'string' ? req.query.city.trim() : '';
+    const travelArea = typeof req.query.area === 'string' ? req.query.area.trim().slice(0, 100) : '';
+    const travelAreaKey = normalizeTravelArea(travelArea);
+    const latitude = Number.parseFloat(req.query.lat);
+    const longitude = Number.parseFloat(req.query.lon);
+    const hasLocation = Number.isFinite(latitude) && Number.isFinite(longitude) &&
+      latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    const requestedRadiusKm = Number.parseFloat(req.query.radius);
+    const radiusKm = Number.isFinite(requestedRadiusKm) && requestedRadiusKm > 0
+      ? Math.min(requestedRadiusKm, 100)
+      : 10;
 
-    const targetCity = req.query.city;
-    const since = new Date();
+    if (!email && !hasLocation) return res.json([]);
+
+    const now = new Date();
+    const since = new Date(now);
     since.setDate(since.getDate() - 60);
+    const historySince = new Date(now.getTime() - TRAVEL_HISTORY_RETENTION_MS);
 
-    const [logs, allAttractions] = await Promise.all([
-      db.collection('Behaviour_Logs').find({ email, timestamp: { $gte: since } }).toArray(),
+    const [logs, areaLogs, allAttractions, user] = await Promise.all([
+      email
+        ? db.collection('Behaviour_Logs').find({ email, timestamp: { $gte: since } }).toArray()
+        : Promise.resolve([]),
+      email && travelAreaKey
+        ? db.collection('Behaviour_Logs').find({
+          email,
+          travelAreaKey,
+          timestamp: { $gte: historySince },
+        }).toArray()
+        : Promise.resolve([]),
       db.collection('Attraction_places').find({}).toArray(),
+      email
+        ? db.collection('Users').findOne({ email }, { projection: { preferences: 1 } })
+        : Promise.resolve(null),
     ]);
 
-    const { categoryWeights, regionWeights } = buildBehaviourMaps(logs);
+    let { categoryWeights, regionWeights } = buildBehaviourMaps(logs);
+    if (areaLogs.length > 0) {
+      ({ categoryWeights, regionWeights } = combineBehaviourMaps(
+        { categoryWeights, regionWeights },
+        buildBehaviourMaps(areaLogs)
+      ));
+    }
+
+    if (email && travelAreaKey) {
+      const visitDate = now.toISOString().slice(0, 10);
+      await db.collection('Travel_Area_History').updateOne(
+        { email, areaKey: travelAreaKey, visitDate },
+        {
+          $set: {
+            areaLabel: travelArea,
+            lastVisitedAt: now,
+            expiresAt: getTravelHistoryExpiryDate(now),
+          },
+          $setOnInsert: { firstVisitedAt: now },
+        },
+        { upsert: true }
+      );
+    }
 
     let locationAttractions = allAttractions;
-    if (targetCity) {
+    if (hasLocation) {
+      locationAttractions = filterAttractionsByLocation(allAttractions, latitude, longitude, radiusKm);
+      if (locationAttractions.length === 0) {
+        locationAttractions = getNearestAttractions(allAttractions, latitude, longitude);
+      }
+    } else if (targetCity) {
       locationAttractions = allAttractions.filter(p => 
         (p.city || '').toLowerCase().includes(targetCity.toLowerCase())
       );
@@ -988,33 +1091,37 @@ app.get("/recommendations/personal", async (req, res) => {
 
     // Discover supported categories dynamically from the target location's attractions
     const locationSupportedCategories = getDynamicSupportedCategoriesForLocation(
-      locationAttractions.length > 0 ? locationAttractions : allAttractions
+      locationAttractions.length > 0 || hasLocation ? locationAttractions : allAttractions
     );
 
-    // Score every attraction with location-constrained behavioral matching
-    let scored = allAttractions.map(p => {
+    // Restrict location-based recommendations before applying behavior scores.
+    const candidates = hasLocation
+      ? locationAttractions
+      : targetCity && locationAttractions.length > 0
+        ? locationAttractions
+        : allAttractions;
+
+    const historyScored = candidates.map(p => {
       const itemRegion = classifyRegion(p);
       const catBonus = categoryWeights[(p.category || '').toLowerCase()] || 0;
       const regBonus = getRegionBehaviourBonus(regionWeights, itemRegion, locationSupportedCategories);
-      const total = catBonus + regBonus;
       return {
         ...p,
         regionType: itemRegion,
-        preferenceScore: total,
-        preferenceMatch: total > 0,
+        historyScore: catBonus + regBonus,
       };
     });
-
-    if (targetCity && locationAttractions.length > 0) {
-      scored = scored.filter(item => 
-        (item.city || '').toLowerCase().includes(targetCity.toLowerCase())
-      );
-    }
-
-    scored.sort((a, b) =>
-      b.preferenceScore - a.preferenceScore ||
-      (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0)
+    let scored = applyPreferenceFallback(
+      historyScored,
+      buildPreferenceWeights(user?.preferences)
     );
+
+    scored.sort((a, b) => {
+      const scoreDifference = b.preferenceScore - a.preferenceScore;
+      if (scoreDifference) return scoreDifference;
+      if (hasLocation && a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+      return (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0);
+    });
     scored = diversifyResults(scored);
 
     res.json(scored.slice(0, 10));
