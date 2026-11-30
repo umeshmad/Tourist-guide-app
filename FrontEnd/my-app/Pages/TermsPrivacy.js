@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import '../global.css';
-import { View, Text, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useColorScheme } from 'nativewind';
-import document from '../assets/google-docs.png';
-import clipboardIcon from '../assets/clipboard.png';
-import padlockIcon from '../assets/padlock.png';
+import { MaterialIcons } from '@expo/vector-icons';
+import ScreenHeader from '../components/ScreenHeader';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 
 export default function TermsPrivacy() {
     const navigation = useNavigation();
@@ -14,23 +15,35 @@ export default function TermsPrivacy() {
     const isDark = colorScheme === 'dark';
     const [activeTab, setActiveTab] = useState('terms');
 
+    const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
+    const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+
     const SectionBlock = ({ title, children }) => (
-        <View className="mb-5">
-            <Text className="text-gray-900 dark:text-white text-[15px] font-bold mb-2">{title}</Text>
-            <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-4" style={{ elevation: isDark ? 0 : 1 }}>
+        <View style={{ marginBottom: 16 }}>
+            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 15, fontWeight: '800', marginBottom: 8, paddingHorizontal: 2 }}>{title}</Text>
+            <View style={[
+                {
+                    backgroundColor: cardBg,
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor,
+                    padding: 16,
+                },
+                !isDark && SHADOWS.card,
+            ]}>
                 {children}
             </View>
         </View>
     );
 
     const Paragraph = ({ children }) => (
-        <Text className="text-gray-600 dark:text-gray-400 text-sm leading-6 mb-2">{children}</Text>
+        <Text style={{ color: isDark ? '#cbd5e1' : COLORS.onSurfaceVariant, fontSize: 13.5, lineHeight: 21, marginBottom: 8 }}>{children}</Text>
     );
 
     const BulletPoint = ({ text }) => (
-        <View className="flex-row mb-1.5 pl-1">
-            <Text className="text-blue-500 mr-2 text-sm">•</Text>
-            <Text className="text-gray-600 dark:text-gray-400 text-sm leading-6 flex-1">{text}</Text>
+        <View style={{ flexDirection: 'row', marginBottom: 6, paddingLeft: 4 }}>
+            <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, marginRight: 8, fontSize: 14, fontWeight: '800' }}>•</Text>
+            <Text style={{ color: isDark ? '#cbd5e1' : COLORS.onSurfaceVariant, fontSize: 13.5, lineHeight: 20, flex: 1 }}>{text}</Text>
         </View>
     );
 
@@ -115,20 +128,20 @@ export default function TermsPrivacy() {
         <>
             <SectionBlock title="1. Information We Collect">
                 <Paragraph>We collect the following types of information to provide and improve our services:</Paragraph>
-                <View className="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-3 mb-3 border border-blue-100 dark:border-blue-800">
-                    <Text className="text-blue-700 dark:text-blue-300 text-sm font-semibold mb-1">Personal Information</Text>
+                <View style={{ backgroundColor: isDark ? 'rgba(30,64,175,0.2)' : COLORS.primaryFixed, borderRadius: 14, padding: 12, marginBottom: 10 }}>
+                    <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 13, fontWeight: '800', marginBottom: 4 }}>Personal Information</Text>
                     <BulletPoint text="Name, email address, and profile photo" />
                     <BulletPoint text="Travel preferences and interests" />
                     <BulletPoint text="Account credentials (encrypted)" />
                 </View>
-                <View className="bg-purple-50 dark:bg-purple-900/20 rounded-xl p-3 mb-3 border border-purple-100 dark:border-purple-800">
-                    <Text className="text-purple-700 dark:text-purple-300 text-sm font-semibold mb-1">Usage Data</Text>
+                <View style={{ backgroundColor: isDark ? 'rgba(133,83,0,0.2)' : COLORS.secondaryFixed, borderRadius: 14, padding: 12, marginBottom: 10 }}>
+                    <Text style={{ color: isDark ? COLORS.secondaryFixedDim : COLORS.onSecondaryFixed, fontSize: 13, fontWeight: '800', marginBottom: 4 }}>Usage Data</Text>
                     <BulletPoint text="Pages visited and features used" />
                     <BulletPoint text="Search queries and saved places" />
                     <BulletPoint text="Device type and operating system" />
                 </View>
-                <View className="bg-green-50 dark:bg-green-900/20 rounded-xl p-3 border border-green-100 dark:border-green-800">
-                    <Text className="text-green-700 dark:text-green-300 text-sm font-semibold mb-1">Location Data</Text>
+                <View style={{ backgroundColor: isDark ? 'rgba(0,86,58,0.2)' : COLORS.tertiaryFixed, borderRadius: 14, padding: 12 }}>
+                    <Text style={{ color: isDark ? COLORS.tertiaryFixedDim : COLORS.onTertiaryFixed, fontSize: 13, fontWeight: '800', marginBottom: 4 }}>Location Data</Text>
                     <BulletPoint text="GPS coordinates (when location services are enabled)" />
                     <BulletPoint text="Approximate location for regional recommendations" />
                 </View>
@@ -204,58 +217,64 @@ export default function TermsPrivacy() {
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView className="flex-1 bg-white dark:bg-gray-900" edges={['top', 'left', 'right']}>
-                {/* Header */}
-                <View className="flex-row items-center px-4 py-4 border-b border-gray-100 dark:border-gray-800">
-                    <TouchableOpacity onPress={() => navigation.goBack()} className="p-2 mr-2">
-                        <Text className="text-gray-500 dark:text-gray-400 text-xl font-medium">‹</Text>
-                    </TouchableOpacity>
-                    <Image 
-                        source={document} 
-                        className="w-6 h-6 mr-3 opacity-80" 
-                        style={isDark ? { tintColor: 'white' } : {}}
-                    />
-                    <Text className="text-gray-900 dark:text-white text-lg font-bold">Terms & Privacy</Text>
-                </View>
+            <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? '#0f172a' : COLORS.surface }} edges={['top', 'left', 'right']}>
+                <ScenicBackground source={STITCH_IMAGES.mistyTeaWallpaper} />
+                <ScreenHeader title="Terms & Privacy" subtitle="LEGAL & DATA POLICY" mode="stack" />
 
                 {/* Tab Switcher */}
-                <View className="flex-row px-5 pt-4 pb-2">
-                    <TouchableOpacity 
+                <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 10 }}>
+                    <TouchableOpacity
                         onPress={() => setActiveTab('terms')}
-                        className={`flex-1 mr-1.5 py-3 rounded-xl items-center border ${
-                            activeTab === 'terms' 
-                                ? 'bg-blue-600 border-blue-600' 
-                                : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'
-                        }`}
-                        style={{ elevation: activeTab === 'terms' ? 2 : (isDark ? 0 : 1) }}
+                        style={[
+                            {
+                                flex: 1,
+                                paddingVertical: 11,
+                                borderRadius: 999,
+                                alignItems: 'center',
+                                borderWidth: 1,
+                                borderColor: activeTab === 'terms' ? COLORS.primary : borderColor,
+                                backgroundColor: activeTab === 'terms' ? COLORS.primary : cardBg,
+                                flexDirection: 'row',
+                                justifyContent: 'center',
+                                gap: 6,
+                            },
+                            !isDark && SHADOWS.subtle,
+                        ]}
                     >
-                        <View className="flex-row items-center justify-center">
-                            <Image source={clipboardIcon} className="w-4 h-4 mr-1.5" style={{ tintColor: activeTab === 'terms' ? '#ffffff' : (isDark ? '#9CA3AF' : '#6B7280') }} />
-                            <Text className={`font-bold text-sm ${activeTab === 'terms' ? 'text-white' : 'text-gray-500 dark:text-gray-400'}`}>Terms of Service</Text>
-                        </View>
+                        <MaterialIcons name="description" size={16} color={activeTab === 'terms' ? '#fff' : (isDark ? '#94a3b8' : COLORS.onSurfaceVariant)} />
+                        <Text style={{ fontWeight: '800', fontSize: 13, color: activeTab === 'terms' ? '#fff' : (isDark ? '#cbd5e1' : COLORS.onSurfaceVariant) }}>
+                            Terms of Service
+                        </Text>
                     </TouchableOpacity>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         onPress={() => setActiveTab('privacy')}
-                        className={`flex-1 ml-1.5 py-3 rounded-xl items-center border ${
-                            activeTab === 'privacy' 
-                                ? 'bg-blue-600 border-blue-600' 
-                                : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'
-                        }`}
-                        style={{ elevation: activeTab === 'privacy' ? 2 : (isDark ? 0 : 1) }}
+                        style={[
+                            {
+                                flex: 1,
+                                paddingVertical: 11,
+                                borderRadius: 999,
+                                alignItems: 'center',
+                                borderWidth: 1,
+                                borderColor: activeTab === 'privacy' ? COLORS.primary : borderColor,
+                                backgroundColor: activeTab === 'privacy' ? COLORS.primary : cardBg,
+                                flexDirection: 'row',
+                                justifyContent: 'center',
+                                gap: 6,
+                            },
+                            !isDark && SHADOWS.subtle,
+                        ]}
                     >
-                        <View className="flex-row items-center justify-center">
-                            <Image source={padlockIcon} className="w-4 h-4 mr-1.5" style={{ tintColor: activeTab === 'privacy' ? '#ffffff' : (isDark ? '#9CA3AF' : '#6B7280') }} />
-                            <Text className={`font-bold text-sm ${activeTab === 'privacy' ? 'text-white' : 'text-gray-500 dark:text-gray-400'}`}>Privacy Policy</Text>
-                        </View>
+                        <MaterialIcons name="lock-outline" size={16} color={activeTab === 'privacy' ? '#fff' : (isDark ? '#94a3b8' : COLORS.onSurfaceVariant)} />
+                        <Text style={{ fontWeight: '800', fontSize: 13, color: activeTab === 'privacy' ? '#fff' : (isDark ? '#cbd5e1' : COLORS.onSurfaceVariant) }}>
+                            Privacy Policy
+                        </Text>
                     </TouchableOpacity>
                 </View>
 
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-                    
-                    {/* Last updated badge */}
-                    <View className="flex-row items-center mb-5">
-                        <View className="bg-gray-100 dark:bg-gray-800 rounded-full px-3 py-1.5 border border-gray-200 dark:border-gray-700">
-                            <Text className="text-gray-500 dark:text-gray-400 text-xs font-medium">
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+                        <View style={{ backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainerHigh, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 11.5, fontWeight: '700' }}>
                                 Last updated: July 15, 2026
                             </Text>
                         </View>
@@ -263,20 +282,31 @@ export default function TermsPrivacy() {
 
                     {activeTab === 'terms' ? termsContent : privacyContent}
 
-                    {/* Contact footer */}
-                    <View className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-5 items-center mt-2 border border-gray-100 dark:border-gray-700">
-                        <Text className="text-gray-900 dark:text-white text-sm font-bold">Questions about these policies?</Text>
-                        <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1 text-center">
+                    <View style={[
+                        {
+                            backgroundColor: cardBg,
+                            borderRadius: 22,
+                            padding: 20,
+                            alignItems: 'center',
+                            marginTop: 8,
+                            borderWidth: 1,
+                            borderColor,
+                        },
+                        !isDark && SHADOWS.card,
+                    ]}>
+                        <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 15, fontWeight: '800' }}>
+                            Questions about these policies?
+                        </Text>
+                        <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12.5, marginTop: 4, textAlign: 'center' }}>
                             Reach out to our legal team at legal@touristguide.lk
                         </Text>
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             onPress={() => navigation.navigate('ContactSupport')}
-                            className="bg-blue-600 rounded-xl px-8 py-3 mt-4"
+                            style={{ backgroundColor: COLORS.primary, borderRadius: 999, paddingHorizontal: 28, paddingVertical: 12, marginTop: 14 }}
                         >
-                            <Text className="text-white font-bold text-sm">Contact Us</Text>
+                            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>Contact Us</Text>
                         </TouchableOpacity>
                     </View>
-
                 </ScrollView>
             </SafeAreaView>
         </SafeAreaProvider>

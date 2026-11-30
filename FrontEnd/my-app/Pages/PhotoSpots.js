@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
-import { Text, View, TouchableOpacity, Image, ScrollView, TextInput, Linking, Alert } from 'react-native';
+import { Text, View, TouchableOpacity, ScrollView, TextInput, Linking, Alert } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
+import { MaterialIcons } from '@expo/vector-icons';
 import '../global.css';
 
-import logo from '../assets/search.png';
-import star from '../assets/star.png';
-import drop from '../assets/drop.png';
-import dropw from '../assets/drop-w.png';
-import location from '../assets/location-pin.png';
 import ImageWithFallback from '../components/ImageWithFallback';
+import ScreenHeader from '../components/ScreenHeader';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 
 const PHOTO_SPOTS_DATA = [
   {
@@ -158,59 +157,144 @@ export default function PhotoSpots() {
     });
   };
 
+  const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
+  const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+
   return (
     <SafeAreaProvider>
-      <SafeAreaView className="bg-white dark:bg-gray-900 flex-1" edges={['top', 'right', 'left']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? '#0f172a' : COLORS.surface }} edges={['top', 'right', 'left']}>
+        <ScenicBackground source={STITCH_IMAGES.pidurangala} />
+        <ScreenHeader title="Photo Spots" subtitle="GOLDEN HOUR EXPLORER" mode="stack" />
 
         {/* Search Bar */}
-        <View className="px-4 pt-6 pb-3">
-          <View className="flex-row items-center bg-gray-100 dark:bg-gray-800 rounded-2xl py-3 px-4">
-            <Image source={logo} className="w-5 h-5 opacity-50" style={isDark ? { tintColor: 'white' } : {}} />
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 }}>
+          <View style={[
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor,
+              backgroundColor: cardBg,
+              paddingHorizontal: 16,
+              paddingVertical: 11,
+            },
+            !isDark && SHADOWS.subtle,
+          ]}>
+            <MaterialIcons name="search" size={20} color={isDark ? '#94a3b8' : COLORS.outline} />
             <TextInput
               placeholder="Search photo spots, districts..."
-              placeholderTextColor={isDark ? "#9CA3AF" : "#9CA3AF"}
-              className="pl-3 text-[15px] flex-1 text-gray-800 dark:text-gray-200"
+              placeholderTextColor={isDark ? '#94a3b8' : COLORS.outline}
+              style={{ paddingLeft: 10, fontSize: 14, flex: 1, color: isDark ? '#fff' : COLORS.onSurface }}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <MaterialIcons name="close" size={18} color={isDark ? '#94a3b8' : COLORS.outline} />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
         {/* Category Pills */}
-        <View className="px-4 pb-3">
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {categories.map((category) => (
-              <TouchableOpacity
-                key={category}
-                onPress={() => setSelectedCategory(category)}
-                className={`rounded-full px-4 py-2 mr-2 border ${selectedCategory === category ? 'bg-purple-600 border-purple-600' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'}`}
-              >
-                <Text className={`text-sm font-bold ${selectedCategory === category ? 'text-white' : 'text-gray-600 dark:text-gray-300'}`}>{category}</Text>
-              </TouchableOpacity>
-            ))}
+            {categories.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <TouchableOpacity
+                  key={category}
+                  onPress={() => setSelectedCategory(category)}
+                  style={{
+                    borderRadius: 999,
+                    paddingHorizontal: 16,
+                    paddingVertical: 8,
+                    marginRight: 8,
+                    borderWidth: 1,
+                    borderColor: active ? COLORS.primary : borderColor,
+                    backgroundColor: active ? COLORS.primary : cardBg,
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: active ? '#fff' : (isDark ? '#cbd5e1' : COLORS.onSurfaceVariant) }}>
+                    {category}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }}>
+          {/* Golden Hour Card */}
+          <View style={[
+            {
+              marginHorizontal: 16,
+              marginBottom: 18,
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor,
+              backgroundColor: cardBg,
+              padding: 16,
+            },
+            !isDark && SHADOWS.card,
+          ]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <MaterialIcons name="wb-twilight" size={18} color={COLORS.secondary} />
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>Golden Hour Today</Text>
+                </View>
+                <Text style={{ marginTop: 3, fontSize: 12, color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant }}>
+                  Matale & Central Province · Clear skies
+                </Text>
+              </View>
+              <View style={{ backgroundColor: isDark ? 'rgba(133,83,0,0.3)' : COLORS.secondaryFixed, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? COLORS.secondaryFixedDim : COLORS.onSecondaryFixed }}>OPTIMAL LIGHT</Text>
+              </View>
+            </View>
+            <View style={{ marginTop: 12, flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1, borderRadius: 14, backgroundColor: isDark ? '#0f172a' : COLORS.surfaceContainerLow, padding: 12 }}>
+                <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#94a3b8' : COLORS.outline }}>Sunrise Horizon</Text>
+                <Text style={{ marginTop: 4, fontSize: 18, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>5:52 AM</Text>
+              </View>
+              <View style={{ flex: 1, borderRadius: 14, backgroundColor: isDark ? '#0f172a' : COLORS.surfaceContainerLow, padding: 12 }}>
+                <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#94a3b8' : COLORS.outline }}>Sunset Glow</Text>
+                <Text style={{ marginTop: 4, fontSize: 18, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>6:18 PM</Text>
+              </View>
+            </View>
+          </View>
 
           {/* Trending Section */}
-          <View className="px-4 pb-3">
-            <Text className="text-gray-900 dark:text-white font-extrabold text-xl mb-3">Trending Photo Spots</Text>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
+            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 18, marginBottom: 12 }}>
+              Trending Photo Spots
+            </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {PHOTO_SPOTS_DATA.slice(0, 3).map((spot) => (
                 <TouchableOpacity
                   key={`featured-${spot.id}`}
                   onPress={() => setExpandedSpotId(expandedSpotId === spot.id ? null : spot.id)}
-                  className="h-44 w-60 rounded-2xl overflow-hidden mr-4 border border-gray-100 dark:border-gray-700"
-                  style={{ elevation: isDark ? 0 : 3 }}
+                  style={[
+                    {
+                      height: 176,
+                      width: 240,
+                      borderRadius: 20,
+                      overflow: 'hidden',
+                      marginRight: 14,
+                      borderWidth: 1,
+                      borderColor,
+                    },
+                    !isDark && SHADOWS.card,
+                  ]}
                 >
                   <ImageWithFallback source={{ uri: spot.image_url }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
-                  <View className="absolute top-0 left-0 right-0 bottom-0 bg-black/45 justify-end p-4">
-                    <Text className="text-white text-lg font-bold leading-5">{spot.name}</Text>
-                    <View className="flex-row items-center mt-1">
-                      <Image source={star} className="h-3.5 w-3.5" />
-                      <Text className="text-white text-sm font-semibold pl-1">{spot.rating}</Text>
-                      <Text className="text-gray-300 text-xs pl-2">• {spot.district}</Text>
+                  <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(19,27,46,0.42)', justifyContent: 'flex-end', padding: 14 }}>
+                    <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', lineHeight: 20 }}>{spot.name}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 5, gap: 4 }}>
+                      <MaterialIcons name="star" size={14} color="#FBBF24" />
+                      <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{spot.rating}</Text>
+                      <Text style={{ color: '#e2e8f0', fontSize: 12 }}>· {spot.district}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -219,137 +303,192 @@ export default function PhotoSpots() {
           </View>
 
           {/* All Spots Label */}
-          <View className="px-4 pt-2 pb-3">
-            <Text className="text-gray-900 dark:text-white font-extrabold text-xl">Explore All Photo Spots</Text>
-            <Text className="text-gray-400 text-sm">{filteredSpots.length} spots match your criteria</Text>
+          <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 }}>
+            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 18 }}>Explore All Photo Spots</Text>
+            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, marginTop: 2 }}>{filteredSpots.length} spots match your criteria</Text>
           </View>
 
           {/* Photo Spots List */}
-          <View className="px-4">
+          <View style={{ paddingHorizontal: 16 }}>
             {filteredSpots.map((spot) => {
               const isExpanded = expandedSpotId === spot.id;
 
               return (
-                <View key={spot.id} className="mb-4">
-
-                  {/* Collapsed Card */}
+                <View key={spot.id} style={{ marginBottom: 14 }}>
                   {!isExpanded && (
                     <TouchableOpacity
                       onPress={() => setExpandedSpotId(spot.id)}
-                      className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 w-full overflow-hidden"
-                      style={{ elevation: isDark ? 0 : 3 }}
+                      style={[
+                        {
+                          backgroundColor: cardBg,
+                          borderRadius: 22,
+                          borderWidth: 1,
+                          borderColor,
+                          overflow: 'hidden',
+                        },
+                        !isDark && SHADOWS.card,
+                      ]}
                       activeOpacity={0.92}
                     >
-                      {/* Image Banner */}
-                      <View className="relative w-full bg-gray-200 dark:bg-gray-700" style={{ height: 144 }}>
-                        <ImageWithFallback source={{ uri: spot.image_url }} style={{ width: '100%', height: 144 }} resizeMode="cover" />
-                        {/* Category badge */}
-                        <View className="absolute top-3 left-3 bg-purple-600 rounded-xl px-2.5 py-1">
-                          <Text className="text-white text-xs font-bold">{spot.category}</Text>
+                      <View style={{ position: 'relative', width: '100%', height: 156, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}>
+                        <ImageWithFallback source={{ uri: spot.image_url }} style={{ width: '100%', height: 156 }} resizeMode="cover" />
+                        <View style={{ position: 'absolute', top: 12, left: 12, backgroundColor: COLORS.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+                          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{spot.category}</Text>
                         </View>
-                        {/* Rating badge */}
-                        <View className="absolute top-3 right-3 bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5" style={{ elevation: isDark ? 0 : 4 }}>
-                          <Text className="text-amber-500 font-extrabold text-sm">★ {spot.rating}</Text>
+                        <View style={[
+                          {
+                            position: 'absolute',
+                            top: 12,
+                            right: 12,
+                            backgroundColor: isDark ? 'rgba(15,23,42,0.9)' : 'rgba(255,255,255,0.94)',
+                            borderRadius: 999,
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 4,
+                          },
+                          !isDark && SHADOWS.subtle,
+                        ]}>
+                          <MaterialIcons name="star" size={14} color="#F59E0B" />
+                          <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 12 }}>{spot.rating}</Text>
                         </View>
                       </View>
 
-                      {/* Info Row */}
-                      <View className="px-4 py-3 flex-row items-center justify-between">
-                        <View className="flex-1 pr-3">
-                          <Text className="text-gray-900 dark:text-white text-base font-bold" numberOfLines={1}>{spot.name}</Text>
-                          <Text className="text-gray-400 dark:text-gray-400 text-xs mt-0.5">{spot.district} District • {spot.nearest_city}</Text>
-                          <Text className="text-gray-300 dark:text-gray-500 text-xs mt-0.5">{spot.nearest_city_distance_km} km away</Text>
+                      <View style={{ paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <View style={{ flex: 1, paddingRight: 12 }}>
+                          <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 16, fontWeight: '800' }} numberOfLines={1}>{spot.name}</Text>
+                          <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginTop: 3 }}>
+                            {spot.district} District · {spot.nearest_city}
+                          </Text>
+                          <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 11, marginTop: 3 }}>
+                            {spot.nearest_city_distance_km} km away
+                          </Text>
                         </View>
-                        <View className="bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-500 rounded-xl px-3 py-1.5">
-                          <Text className="text-purple-600 dark:text-purple-400 text-xs font-bold">View</Text>
+                        <View style={{ backgroundColor: isDark ? 'rgba(30,64,175,0.28)' : COLORS.primaryFixed, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
+                          <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 12, fontWeight: '800' }}>View</Text>
                         </View>
                       </View>
                     </TouchableOpacity>
                   )}
 
-                  {/* Expanded Card */}
                   {isExpanded && (
-                    <View className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 w-full mb-2 overflow-hidden" style={{ elevation: isDark ? 0 : 3 }}>
-                      <ImageWithFallback source={{ uri: spot.image_url }} style={{ width: '100%', height: 208 }} resizeMode="cover" />
+                    <View style={[
+                      {
+                        backgroundColor: cardBg,
+                        borderRadius: 24,
+                        borderWidth: 1,
+                        borderColor,
+                        overflow: 'hidden',
+                      },
+                      !isDark && SHADOWS.card,
+                    ]}>
+                      <View style={{ position: 'relative' }}>
+                        <ImageWithFallback source={{ uri: spot.image_url }} style={{ width: '100%', height: 210 }} resizeMode="cover" />
+                        <TouchableOpacity
+                          onPress={() => setExpandedSpotId(null)}
+                          style={{
+                            position: 'absolute',
+                            right: 14,
+                            top: 14,
+                            backgroundColor: 'rgba(19,27,46,0.6)',
+                            borderRadius: 999,
+                            width: 36,
+                            height: 36,
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <MaterialIcons name="keyboard-arrow-up" size={22} color="#fff" />
+                        </TouchableOpacity>
+                      </View>
 
-                      <TouchableOpacity
-                        onPress={() => setExpandedSpotId(null)}
-                        className="absolute right-4 top-4 bg-black/40 rounded-full p-2"
-                      >
-                        <Image source={dropw} className="h-5 w-5" />
-                      </TouchableOpacity>
-
-                      <View className="p-4 bg-white dark:bg-gray-800">
-                        <View className="flex-row justify-between items-start">
-                          <View className="flex-1 pr-2">
-                            <Text className="text-xl text-black dark:text-white font-extrabold">{spot.name}</Text>
-                            <View className="flex-row items-center mt-1.5">
-                              <Image source={star} className="h-4 w-4" />
-                              <Text className="text-sm font-bold text-black dark:text-white pl-1">{spot.rating}</Text>
-                              <Text className="text-xs text-gray-500 dark:text-gray-400 pl-2">• {spot.district} District ({spot.province} Province)</Text>
+                      <View style={{ padding: 18 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <View style={{ flex: 1, paddingRight: 10 }}>
+                            <Text style={{ fontSize: 20, color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800' }}>{spot.name}</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 4 }}>
+                              <MaterialIcons name="star" size={16} color="#F59E0B" />
+                              <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>{spot.rating}</Text>
+                              <Text style={{ fontSize: 12, color: isDark ? '#94a3b8' : COLORS.outline }}>· {spot.district} District ({spot.province})</Text>
                             </View>
                           </View>
-                          <View className="bg-purple-100 dark:bg-purple-900/40 rounded-lg px-2.5 py-1">
-                            <Text className="text-purple-700 dark:text-purple-400 text-xs font-bold">{spot.category}</Text>
+                          <View style={{ backgroundColor: isDark ? 'rgba(133,83,0,0.3)' : COLORS.secondaryFixed, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+                            <Text style={{ color: isDark ? COLORS.secondaryFixedDim : COLORS.onSecondaryFixed, fontSize: 11, fontWeight: '800' }}>{spot.category}</Text>
                           </View>
                         </View>
 
-                        <Text className="text-sm text-gray-600 dark:text-gray-300 mt-3 leading-5">{spot.description}</Text>
+                        <Text style={{ fontSize: 13.5, color: isDark ? '#cbd5e1' : COLORS.onSurfaceVariant, marginTop: 12, lineHeight: 20 }}>
+                          {spot.description}
+                        </Text>
 
-                        <View className="flex-row flex-wrap mt-4 border-t border-b border-gray-100 dark:border-gray-700 py-3">
-                          <View className="w-1/2 my-1.5 flex-row items-center">
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mr-1">Best Time:</Text>
-                            <Text className="text-gray-800 dark:text-gray-300 text-xs font-bold">{spot.best_time_of_day}</Text>
-                          </View>
-                          <View className="w-1/2 my-1.5 flex-row items-center">
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mr-1">Season:</Text>
-                            <Text className="text-gray-800 dark:text-gray-300 text-xs font-bold">{spot.best_season}</Text>
-                          </View>
-                          <View className="w-1/2 my-1.5 flex-row items-center">
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mr-1">Type:</Text>
-                            <Text className="text-gray-800 dark:text-gray-300 text-xs font-bold" numberOfLines={1}>{spot.photography_type}</Text>
-                          </View>
-                          <View className="w-1/2 my-1.5 flex-row items-center">
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mr-1">Difficulty:</Text>
-                            <Text className="text-gray-800 dark:text-gray-300 text-xs font-bold">{spot.difficulty_level}</Text>
-                          </View>
-                          <View className="w-1/2 my-1.5 flex-row items-center">
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mr-1">Distance:</Text>
-                            <Text className="text-gray-800 dark:text-gray-300 text-xs font-bold">{spot.nearest_city_distance_km} km from {spot.nearest_city}</Text>
-                          </View>
-                          <View className="w-1/2 my-1.5 flex-row items-center">
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mr-1">Fee:</Text>
-                            <Text className="text-purple-600 dark:text-purple-400 text-xs font-bold">{spot.entrance_fee_lkr}</Text>
-                          </View>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor, paddingVertical: 12 }}>
+                          {[
+                            { label: 'Best Time', value: spot.best_time_of_day },
+                            { label: 'Season', value: spot.best_season },
+                            { label: 'Type', value: spot.photography_type },
+                            { label: 'Difficulty', value: spot.difficulty_level },
+                            { label: 'Distance', value: `${spot.nearest_city_distance_km} km from ${spot.nearest_city}` },
+                            { label: 'Fee', value: spot.entrance_fee_lkr },
+                          ].map((meta, idx) => (
+                            <View key={idx} style={{ width: '50%', paddingVertical: 6, paddingRight: 8 }}>
+                              <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 11, fontWeight: '600' }}>{meta.label}</Text>
+                              <Text style={{ color: isDark ? '#e2e8f0' : COLORS.onSurface, fontSize: 12, fontWeight: '700', marginTop: 2 }} numberOfLines={1}>
+                                {meta.value}
+                              </Text>
+                            </View>
+                          ))}
                         </View>
 
-                        <View className="flex-row justify-between items-center mt-4">
+                        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
                           <TouchableOpacity
                             onPress={() => handleOpenMap(spot.google_map_link)}
-                            className="flex-row items-center border border-purple-600 dark:border-purple-500 rounded-3xl py-2.5 px-4 flex-1 justify-center mr-2"
+                            style={{
+                              flex: 1,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderWidth: 1.5,
+                              borderColor: isDark ? COLORS.primaryFixedDim : COLORS.primary,
+                              borderRadius: 999,
+                              paddingVertical: 12,
+                              gap: 6,
+                            }}
                           >
-                            <Image source={location} className="w-4 h-4 mr-1.5" style={{ tintColor: isDark ? '#a855f7' : '#9333ea' }} />
-                            <Text className="text-purple-600 dark:text-purple-400 text-sm font-bold">Directions</Text>
+                            <MaterialIcons name="directions" size={18} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                            <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 13, fontWeight: '800' }}>Directions</Text>
                           </TouchableOpacity>
 
                           <TouchableOpacity
                             onPress={() => Alert.alert("Success", `${spot.name} added to your To-Do list!`)}
-                            className="bg-purple-600 rounded-3xl py-2.5 px-4 flex-1 justify-center ml-2"
+                            style={{
+                              flex: 1,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: COLORS.primary,
+                              borderRadius: 999,
+                              paddingVertical: 12,
+                              gap: 6,
+                            }}
                           >
-                            <Text className="text-white text-sm font-bold text-center">Add to Plan</Text>
+                            <MaterialIcons name="add-circle-outline" size={18} color="#fff" />
+                            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>Add to Plan</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
                     </View>
                   )}
-
                 </View>
               );
             })}
 
             {filteredSpots.length === 0 && (
-              <View className="justify-center items-center py-10">
-                <Text className="text-gray-400 text-base">No photo spots found matching search query.</Text>
+              <View style={{ justifyContent: 'center', alignItems: 'center', paddingVertical: 40 }}>
+                <MaterialIcons name="photo-camera" size={42} color={isDark ? '#475569' : COLORS.outline} />
+                <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 15, marginTop: 10 }}>
+                  No photo spots found matching your query.
+                </Text>
               </View>
             )}
           </View>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Icon from '../components/Icon';
-import BASE_URL from '../config';
+import BASE_URL from '../../../BackEnd/config.js';
 
 const ALL_FEATURES = [
     { id: "Free WiFi", icon: "wifi" },
@@ -17,7 +17,8 @@ const ALL_FEATURES = [
 
 const emptyForm = {
     hotel_name: '', description: '', star_rating: '', price_per_night_usd: '',
-    review_count: '', features: '', latitude: '', longitude: '', nearest_cities: '', image_url: ''
+    review_count: '', features: '', latitude: '', longitude: '', nearest_cities: '',
+    nearby_attractions: '', image_url: ''
 };
 
 // Section Header component
@@ -157,7 +158,7 @@ function HotelForm({ form, setForm, onSubmit, title, subtitle, submitLabel, load
                 {/* Location */}
                 <div className="ledger-card mb-6">
                     <SectionHeader icon="location_on" title="Location" />
-                    <p className="body-md text-muted mb-4">Nearby attractions are auto-generated from your coordinates — just enter your hotel's GPS location.</p>
+                    <p className="body-md text-muted mb-4">Add at least one nearby attraction. Separate multiple attraction names with semicolons.</p>
                     <div className="form-row mb-4">
                         <div className="form-group">
                             <label>Latitude</label>
@@ -171,6 +172,17 @@ function HotelForm({ form, setForm, onSubmit, title, subtitle, submitLabel, load
                     <div className="form-group">
                         <label>Nearest Cities</label>
                         <input className="ledger-input" type="text" placeholder="e.g. Colombo, Negombo" value={form.nearest_cities} onChange={e => setForm(f => ({ ...f, nearest_cities: e.target.value }))} />
+                    </div>
+                    <div className="form-group">
+                        <label>Nearest Attraction Places *</label>
+                        <input
+                            className="ledger-input"
+                            type="text"
+                            placeholder="e.g. Sigiriya Rock Fortress"
+                            value={form.nearby_attractions}
+                            onChange={e => setForm(f => ({ ...f, nearby_attractions: e.target.value }))}
+                            required
+                        />
                     </div>
                 </div>
 
@@ -274,6 +286,10 @@ export default function OwnerDashboard({ user, onLogout }) {
     const handleAddHotel = async (e) => {
         e.preventDefault();
         if (!form.hotel_name) { setMsg({ type: 'error', text: 'Hotel name is required.' }); return; }
+        if (!form.nearby_attractions || !form.nearby_attractions.trim()) {
+            setMsg({ type: 'error', text: 'At least one nearest attraction place is required.' });
+            return;
+        }
         setLoading(true); setMsg(null);
         try {
             const res = await fetch(`${BASE_URL}/owner/hotels`, {
@@ -292,6 +308,10 @@ export default function OwnerDashboard({ user, onLogout }) {
 
     const handleUpdateHotel = async (e) => {
         e.preventDefault();
+        if (!form.nearby_attractions || !form.nearby_attractions.trim()) {
+            setMsg({ type: 'error', text: 'At least one nearest attraction place is required.' });
+            return;
+        }
         setLoading(true); setMsg(null);
         try {
             const res = await fetch(`${BASE_URL}/owner/hotels/${editHotel._id}`, {
@@ -315,7 +335,8 @@ export default function OwnerDashboard({ user, onLogout }) {
             star_rating: hotel.star_rating || '', price_per_night_usd: hotel.price_per_night_usd || '',
             review_count: hotel.review_count || '', features: hotel.features || '',
             latitude: hotel.latitude || '', longitude: hotel.longitude || '',
-            nearest_cities: hotel.nearest_cities || '', image_url: hotel.image_url || ''
+            nearest_cities: hotel.nearest_cities || '', nearby_attractions: hotel.nearby_attractions || '',
+            image_url: hotel.image_url || ''
         });
         setMsg(null); setView('edit-hotel');
     };

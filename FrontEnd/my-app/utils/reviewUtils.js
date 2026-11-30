@@ -3,10 +3,7 @@ import { Linking, Alert } from 'react-native';
 let _reviewsModalListener = null;
 const _ratingListeners = new Set();
 
-/**
- * Register a listener function that shows the in-app ReviewsModal.
- * Returns an unregister function.
- */
+
 export const registerReviewsModal = (listener) => {
   _reviewsModalListener = listener;
   return () => {
@@ -17,7 +14,7 @@ export const registerReviewsModal = (listener) => {
 };
 
 /**
- * Subscribe to rating updates when real Google reviews load.
+ *rating updates when real reviews load.
  */
 export const subscribeRatingUpdate = (listener) => {
   _ratingListeners.add(listener);
@@ -27,7 +24,7 @@ export const subscribeRatingUpdate = (listener) => {
 };
 
 /**
- * Notify all subscribed screens when Google Maps rating is fetched.
+ * Notify when Google Maps rating is fetched.
  */
 export const notifyRatingUpdated = (targetName, newRating) => {
   _ratingListeners.forEach((fn) => {
@@ -40,7 +37,7 @@ export const notifyRatingUpdated = (targetName, newRating) => {
 };
 
 /**
- * Universal helper to open the IN-APP Reviews Modal.
+ * helper to open the IN-APP Reviews.
  * Displays verified reviews, rating breakdown, and user review form without redirecting.
  *
  * @param {string|object} name - Place name or target object
@@ -78,7 +75,6 @@ export const openInAppReviews = (name, city = '', lat = null, lng = null, type =
 
   const cleanName = targetName.trim();
 
-  // If the in-app modal listener is registered, trigger the in-app modal directly!
   if (_reviewsModalListener) {
     _reviewsModalListener({
       targetName: cleanName,
@@ -94,9 +90,7 @@ export const openInAppReviews = (name, city = '', lat = null, lng = null, type =
   openExternalMapsFallback(cleanName, targetCity, targetLat, targetLng);
 };
 
-/**
- * External maps fallback only if in-app modal fails to register
- */
+
 const openExternalMapsFallback = async (targetName, city, lat, lng) => {
   const cleanName = (targetName || '').trim();
   const placeSlug = cleanName.replace(/\s+/g, '+');

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import BASE_URL from '../config';
+import BASE_URL from '../../../BackEnd/config.js';
 
 export async function getUserEmail() {
   try {
@@ -26,7 +26,6 @@ export function logBehaviour(email, item, itemType = 'attraction', travelArea = 
   const itemCity = item.city || item.nearest_cities || '';
   const itemProvince = item.province || '';
 
-  // Fire and forget — no await, no error blocking navigation
   fetch(`${BASE_URL}/log/behaviour`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

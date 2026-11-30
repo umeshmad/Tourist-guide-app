@@ -4,9 +4,11 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, KeyboardAvo
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useColorScheme } from 'nativewind';
+import { MaterialIcons } from '@expo/vector-icons';
 import Women from '../assets/Women.jpg';
-import camera from '../assets/camera.png'; // Assuming a camera icon exists or I can use pencil.png
-import pen from '../assets/pencil.png';
+import ScreenHeader from '../components/ScreenHeader';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 
 export default function EditProfile() {
     const navigation = useNavigation();
@@ -22,144 +24,235 @@ export default function EditProfile() {
     const [emergencyRelation, setEmergencyRelation] = useState('');
 
     const handleSave = () => {
-        // Here you would typically send the updated data to your backend
         navigation.goBack();
     };
 
+    const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
+    const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+    const inputBg = isDark ? '#0f172a' : COLORS.surfaceContainerLow;
+
     return (
         <SafeAreaProvider>
-            <SafeAreaView className="flex-1 bg-white dark:bg-gray-900" edges={['top', 'left', 'right']}>
+            <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? '#0f172a' : COLORS.surface }} edges={['top', 'left', 'right']}>
+                <ScenicBackground source={STITCH_IMAGES.mistyHills} />
+                <ScreenHeader
+                    title="Edit Profile"
+                    subtitle="PERSONAL DETAILS"
+                    mode="stack"
+                    rightAction={
+                        <TouchableOpacity
+                            onPress={handleSave}
+                            style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 4,
+                                backgroundColor: COLORS.primary,
+                                paddingHorizontal: 12,
+                                paddingVertical: 7,
+                                borderRadius: 999,
+                            }}
+                        >
+                            <MaterialIcons name="check" size={16} color="#fff" />
+                            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>Save</Text>
+                        </TouchableOpacity>
+                    }
+                />
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     style={{ flex: 1 }}
                 >
-                    {/* Header */}
-                    <View className="flex-row items-center justify-between px-4 py-4 border-b border-gray-100 dark:border-gray-800">
-                        <TouchableOpacity onPress={() => navigation.goBack()} className="p-2">
-                            <Text className="text-blue-500 text-base">Cancel</Text>
-                        </TouchableOpacity>
-                        <Text className="text-gray-900 dark:text-white text-lg font-bold">Edit Profile</Text>
-                        <TouchableOpacity onPress={handleSave} className="p-2">
-                            <Text className="text-blue-500 text-base font-bold">Save</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
                         {/* Profile Picture */}
-                        <View className="items-center mt-8 mb-6">
-                            <View className="relative">
-                                <Image source={Women} className="w-28 h-28 rounded-full" />
+                        <View style={{ alignItems: 'center', marginTop: 10, marginBottom: 22 }}>
+                            <View style={{ position: 'relative' }}>
+                                <Image source={Women} style={{ width: 108, height: 108, borderRadius: 54, borderWidth: 3, borderColor: '#fff' }} />
                                 <TouchableOpacity
-                                    className="absolute bottom-0 right-0 bg-blue-500 w-8 h-8 rounded-full justify-center items-center border-2 border-white dark:border-gray-900"
-                                    style={{ elevation: isDark ? 0 : 2 }}
+                                    style={[
+                                        {
+                                            position: 'absolute',
+                                            bottom: 0,
+                                            right: 0,
+                                            backgroundColor: COLORS.primary,
+                                            width: 34,
+                                            height: 34,
+                                            borderRadius: 17,
+                                            justifyContent: 'center',
+                                            alignItems: 'center',
+                                            borderWidth: 2,
+                                            borderColor: '#fff',
+                                        },
+                                        SHADOWS.subtle,
+                                    ]}
                                 >
-                                    <Image source={pen} className="w-4 h-4" style={{ tintColor: 'white' }} />
+                                    <MaterialIcons name="edit" size={16} color="#fff" />
                                 </TouchableOpacity>
                             </View>
                         </View>
 
-                        {/* Form Fields */}
-                        <View className="px-6 space-y-4">
-                            <View>
-                                <Text className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Full Name</Text>
+                        {/* Personal Info Card */}
+                        <View style={[
+                            {
+                                backgroundColor: cardBg,
+                                borderRadius: 22,
+                                borderWidth: 1,
+                                borderColor,
+                                padding: 18,
+                                marginBottom: 16,
+                            },
+                            !isDark && SHADOWS.card,
+                        ]}>
+                            <Text style={{ fontSize: 16, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface, marginBottom: 14 }}>
+                                Traveler Information
+                            </Text>
+
+                            <View style={{ marginBottom: 14 }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, marginBottom: 6 }}>Full Name</Text>
                                 <TextInput
                                     value={name}
                                     onChangeText={setName}
                                     placeholder="Enter your full name"
-                                    placeholderTextColor={isDark ? '#9CA3AF' : '#D1D5DB'}
-                                    className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl px-4 py-3.5 text-gray-900 dark:text-white text-[15px]"
+                                    placeholderTextColor={isDark ? '#64748b' : COLORS.outline}
+                                    style={{ backgroundColor: inputBg, borderWidth: 1, borderColor, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14 }}
                                 />
                             </View>
 
-                            <View className="mt-4">
-                                <Text className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Email Address</Text>
+                            <View style={{ marginBottom: 14 }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, marginBottom: 6 }}>Email Address</Text>
                                 <TextInput
                                     value={email}
                                     onChangeText={setEmail}
                                     placeholder="Enter your email"
-                                    placeholderTextColor={isDark ? '#9CA3AF' : '#D1D5DB'}
+                                    placeholderTextColor={isDark ? '#64748b' : COLORS.outline}
                                     keyboardType="email-address"
                                     autoCapitalize="none"
                                     editable={false}
-                                    className="bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-2xl px-4 py-3.5 text-gray-500 dark:text-gray-400 text-[15px]"
+                                    style={{ backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer, borderWidth: 1, borderColor, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 14 }}
                                 />
-                                <Text className="text-xs text-gray-400 dark:text-gray-500 mt-1 ml-1">Email cannot be changed directly.</Text>
+                                <Text style={{ fontSize: 11, color: isDark ? '#64748b' : COLORS.outline, marginTop: 4, marginLeft: 4 }}>
+                                    Email cannot be changed directly.
+                                </Text>
                             </View>
 
-                            <View className="mt-4">
-                                <Text className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone Number</Text>
+                            <View style={{ marginBottom: 14 }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, marginBottom: 6 }}>Phone Number</Text>
                                 <TextInput
                                     value={phone}
                                     onChangeText={setPhone}
                                     placeholder="Enter your phone number"
-                                    placeholderTextColor={isDark ? '#9CA3AF' : '#D1D5DB'}
+                                    placeholderTextColor={isDark ? '#64748b' : COLORS.outline}
                                     keyboardType="phone-pad"
-                                    className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl px-4 py-3.5 text-gray-900 dark:text-white text-[15px]"
+                                    style={{ backgroundColor: inputBg, borderWidth: 1, borderColor, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14 }}
                                 />
                             </View>
 
-                            <View className="mt-4">
-                                <Text className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Bio / Tagline</Text>
+                            <View>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, marginBottom: 6 }}>Bio / Tagline</Text>
                                 <TextInput
                                     value={bio}
                                     onChangeText={setBio}
                                     placeholder="e.g. Travel Lover"
-                                    placeholderTextColor={isDark ? '#9CA3AF' : '#D1D5DB'}
-                                    className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl px-4 py-3.5 text-gray-900 dark:text-white text-[15px]"
+                                    placeholderTextColor={isDark ? '#64748b' : COLORS.outline}
+                                    style={{ backgroundColor: inputBg, borderWidth: 1, borderColor, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14 }}
+                                />
+                            </View>
+                        </View>
+
+                        {/* Emergency Contact Card */}
+                        <View style={[
+                            {
+                                backgroundColor: cardBg,
+                                borderRadius: 22,
+                                borderWidth: 1,
+                                borderColor,
+                                padding: 18,
+                                marginBottom: 16,
+                            },
+                            !isDark && SHADOWS.card,
+                        ]}>
+                            <Text style={{ fontSize: 16, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface, marginBottom: 14 }}>
+                                Emergency Contact
+                            </Text>
+
+                            <View style={{ marginBottom: 14 }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, marginBottom: 6 }}>Contact Person Name</Text>
+                                <TextInput
+                                    value={emergencyName}
+                                    onChangeText={setEmergencyName}
+                                    placeholder="Enter contact person name"
+                                    placeholderTextColor={isDark ? '#64748b' : COLORS.outline}
+                                    style={{ backgroundColor: inputBg, borderWidth: 1, borderColor, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14 }}
                                 />
                             </View>
 
-                            {/* Emergency Contact Information */}
-                            <View className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-                                <Text className="text-base font-bold text-gray-900 dark:text-white mb-4">Emergency Contact</Text>
-
-                                <View className="mb-4">
-                                    <Text className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Contact Person Name</Text>
-                                    <TextInput
-                                        value={emergencyName}
-                                        onChangeText={setEmergencyName}
-                                        placeholder="Enter contact person name"
-                                        placeholderTextColor={isDark ? '#9CA3AF' : '#D1D5DB'}
-                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl px-4 py-3.5 text-gray-900 dark:text-white text-[15px]"
-                                    />
-                                </View>
-
-                                <View className="mb-4">
-                                    <Text className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Emergency Contact Number</Text>
-                                    <TextInput
-                                        value={emergencyPhone}
-                                        onChangeText={setEmergencyPhone}
-                                        placeholder="Enter emergency contact number"
-                                        placeholderTextColor={isDark ? '#9CA3AF' : '#D1D5DB'}
-                                        keyboardType="phone-pad"
-                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl px-4 py-3.5 text-gray-900 dark:text-white text-[15px]"
-                                    />
-                                </View>
-
-                                <View className="mb-4">
-                                    <Text className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Relationship</Text>
-                                    <TextInput
-                                        value={emergencyRelation}
-                                        onChangeText={setEmergencyRelation}
-                                        placeholder="e.g. Father, Spouse, Friend"
-                                        placeholderTextColor={isDark ? '#9CA3AF' : '#D1D5DB'}
-                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl px-4 py-3.5 text-gray-900 dark:text-white text-[15px]"
-                                    />
-                                </View>
+                            <View style={{ marginBottom: 14 }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, marginBottom: 6 }}>Emergency Contact Number</Text>
+                                <TextInput
+                                    value={emergencyPhone}
+                                    onChangeText={setEmergencyPhone}
+                                    placeholder="Enter emergency contact number"
+                                    placeholderTextColor={isDark ? '#64748b' : COLORS.outline}
+                                    keyboardType="phone-pad"
+                                    style={{ backgroundColor: inputBg, borderWidth: 1, borderColor, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14 }}
+                                />
                             </View>
 
-                            {/* Travel Preferences */}
-                            <View className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-                                <Text className="text-base font-bold text-gray-900 dark:text-white mb-2">Travel Preferences</Text>
-                                <Text className="text-xs text-gray-500 dark:text-gray-400 mb-4">Update the travel preferences you set during registration to get better recommendations.</Text>
-                                <TouchableOpacity
-                                    onPress={() => navigation.navigate('Preferences', { isEditMode: true, email: email })}
-                                    className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-2xl py-3.5 items-center justify-center"
-                                >
-                                    <Text className="text-blue-600 dark:text-blue-400 text-sm font-bold">Edit Travel Preferences</Text>
-                                </TouchableOpacity>
+                            <View>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, marginBottom: 6 }}>Relationship</Text>
+                                <TextInput
+                                    value={emergencyRelation}
+                                    onChangeText={setEmergencyRelation}
+                                    placeholder="e.g. Father, Spouse, Friend"
+                                    placeholderTextColor={isDark ? '#64748b' : COLORS.outline}
+                                    style={{ backgroundColor: inputBg, borderWidth: 1, borderColor, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14 }}
+                                />
                             </View>
                         </View>
+
+                        {/* Travel Preferences Card */}
+                        <View style={[
+                            {
+                                backgroundColor: cardBg,
+                                borderRadius: 22,
+                                borderWidth: 1,
+                                borderColor,
+                                padding: 18,
+                                marginBottom: 18,
+                            },
+                            !isDark && SHADOWS.card,
+                        ]}>
+                            <Text style={{ fontSize: 16, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface, marginBottom: 6 }}>
+                                Travel Preferences
+                            </Text>
+                            <Text style={{ fontSize: 12, color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, marginBottom: 14, lineHeight: 18 }}>
+                                Update the travel preferences you set during registration to get better recommendations.
+                            </Text>
+                            <TouchableOpacity
+                                onPress={() => navigation.navigate('Preferences', { isEditMode: true, email: email })}
+                                style={{
+                                    backgroundColor: isDark ? 'rgba(30,64,175,0.28)' : COLORS.primaryFixed,
+                                    borderRadius: 999,
+                                    paddingVertical: 13,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
+                            >
+                                <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 13, fontWeight: '800' }}>
+                                    Edit Travel Preferences
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <TouchableOpacity
+                            onPress={handleSave}
+                            style={{
+                                backgroundColor: COLORS.primary,
+                                borderRadius: 999,
+                                paddingVertical: 15,
+                                alignItems: 'center',
+                            }}
+                        >
+                            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Save Changes</Text>
+                        </TouchableOpacity>
                     </ScrollView>
                 </KeyboardAvoidingView>
             </SafeAreaView>

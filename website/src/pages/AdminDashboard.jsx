@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Icon from '../components/Icon';
-import BASE_URL from '../config';
+import BASE_URL from '../../../BackEnd/config.js';
 
 export default function AdminDashboard({ onLogout }) {
     const [pending, setPending] = useState({ owners: [], hotels: [] });

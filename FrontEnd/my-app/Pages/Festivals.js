@@ -3,20 +3,12 @@ import '../global.css';
 import { View, Text, TextInput, ScrollView, TouchableOpacity, Image, LayoutAnimation, Platform, UIManager, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
-import BASE_URL from '../config';
-import calendarIcon from '../assets/calendar_blue.png';
-import religionIcon from '../assets/lotus_amber.png';
-import locationIcon from '../assets/location_red.png';
-import targetIcon from '../assets/target_slate.png';
-import tshirtIcon from '../assets/tshirt_purple.png';
-import cameraIcon from '../assets/camera_emerald.png';
-import tipsIcon from '../assets/idea_amber.png';
-import cuisineIcon from '../assets/cuisine_orange.png';
-import linkIcon from '../assets/link_slate.png';
-import searchIcon from '../assets/search.png';
-import closeIcon from '../assets/close.png';
-import star from '../assets/star.png';
+import { MaterialIcons } from '@expo/vector-icons';
+import BASE_URL from '../../../BackEnd/config.js';
 import ImageWithFallback from '../components/ImageWithFallback';
+import ScreenHeader from '../components/ScreenHeader';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 import KandyEsalaPerahera from '../assets/KandyEsalaPerahera.jpg';
 import KatharagamaFestival from '../assets/KatharagamaFestival.jpg';
 import DuruthPerehara from '../assets/DuruthPerehara.jpg';
@@ -208,51 +200,59 @@ export default function Festivals({ navigation }) {
         return f.name.toLowerCase().includes(q) || f.month.toLowerCase().includes(q) || f.religion.toLowerCase().includes(q);
     });
 
+    const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
+    const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+
     return (
         <SafeAreaProvider>
-            <SafeAreaView className="flex-1 bg-white dark:bg-gray-900" edges={['top', 'left', 'right']}>
+            <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? '#0f172a' : COLORS.surface }} edges={['top', 'left', 'right']}>
+                <ScenicBackground source={STITCH_IMAGES.culturalTriangle} />
+                <ScreenHeader title="Sri Lankan Festivals" subtitle="CULTURAL GUIDE" mode="stack" />
 
-                {/* Header */}
-                <View className="bg-white dark:bg-gray-900 px-5 pt-4 pb-4 border-b border-slate-200 dark:border-gray-800">
-                    <View className="flex-row items-center justify-between mb-4">
-                        <TouchableOpacity onPress={() => navigation.goBack()} className="p-1">
-                            <Text className="text-violet-700 dark:text-violet-400 font-extrabold text-sm">← Back</Text>
-                        </TouchableOpacity>
-                        <View className="items-center">
-                            <Text className="text-slate-950 dark:text-white font-black text-lg">Sri Lankan Festivals</Text>
-                            <Text className="text-slate-400 dark:text-slate-500 font-semibold text-[10px] tracking-[0.2em] mt-1">CULTURAL GUIDE</Text>
-                        </View>
-                        <View className="w-12" />
-                    </View>
-
-                    {/* Search */}
-                    <View className="flex-row items-center bg-slate-100 dark:bg-gray-800 rounded-[14px] px-4 py-3 border border-slate-200 dark:border-gray-700">
-                        <Image source={searchIcon} className="w-3.5 h-3.5 mr-2.5 opacity-40" resizeMode="contain" style={isDark ? { tintColor: 'white' } : {}} />
+                {/* Search */}
+                <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 }}>
+                    <View style={[
+                        {
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            backgroundColor: cardBg,
+                            borderRadius: 999,
+                            paddingHorizontal: 16,
+                            paddingVertical: 11,
+                            borderWidth: 1,
+                            borderColor,
+                        },
+                        !isDark && SHADOWS.subtle,
+                    ]}>
+                        <MaterialIcons name="search" size={20} color={isDark ? '#94a3b8' : COLORS.outline} />
                         <TextInput
-                            placeholder="Search by name, religion or month…"
-                            placeholderTextColor={isDark ? "#9CA3AF" : "#CBD5E1"}
+                            placeholder="Search by name, religion or month..."
+                            placeholderTextColor={isDark ? '#94a3b8' : COLORS.outline}
                             value={searchQuery}
                             onChangeText={setSearchQuery}
-                            className="flex-1 text-[13px] text-slate-900 dark:text-white font-medium"
+                            style={{ flex: 1, paddingLeft: 10, fontSize: 14, color: isDark ? '#fff' : COLORS.onSurface }}
                         />
                         {searchQuery.length > 0 && (
-                            <TouchableOpacity onPress={() => setSearchQuery('')} className="p-1">
-                                <Image source={closeIcon} className="w-3.5 h-3.5 opacity-40" resizeMode="contain" style={isDark ? { tintColor: 'white' } : {}} />
+                            <TouchableOpacity onPress={() => setSearchQuery('')}>
+                                <MaterialIcons name="close" size={18} color={isDark ? '#94a3b8' : COLORS.outline} />
                             </TouchableOpacity>
                         )}
                     </View>
                 </View>
 
-                {/* collapsed Cards */}
                 <ScrollView
                     showsVerticalScrollIndicator={false}
-                    className="flex-1 bg-slate-50 dark:bg-gray-950"
-                    contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 70 }}
+                    contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 70 }}
                 >
                     {filtered.length === 0 ? (
-                        <View className="items-center py-20">
-                            <Text className="text-slate-500 font-bold text-[15px] mt-3">No festivals found</Text>
-                            <Text className="text-slate-400 text-[12px] mt-1">Try a different name or month</Text>
+                        <View style={{ alignItems: 'center', paddingVertical: 64 }}>
+                            <MaterialIcons name="celebration" size={44} color={isDark ? '#475569' : COLORS.outline} />
+                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontWeight: '700', fontSize: 15, marginTop: 12 }}>
+                                No festivals found
+                            </Text>
+                            <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 12, marginTop: 4 }}>
+                                Try a different name or month
+                            </Text>
                         </View>
                     ) : filtered.map((fest) => {
                         const isExpanded = expandedCard === fest.id;
@@ -261,108 +261,118 @@ export default function Festivals({ navigation }) {
                         return (
                             <TouchableOpacity
                                 key={fest.id}
-                                activeOpacity={0.97}
+                                activeOpacity={0.96}
                                 onPress={() => toggle(fest)}
-                                className="bg-white dark:bg-gray-800 rounded-[22px] mb-4 overflow-hidden shadow-sm border dark:border-gray-700"
-                                style={{ elevation: isDark ? 0 : 2 }}
+                                style={[
+                                    {
+                                        backgroundColor: cardBg,
+                                        borderRadius: 24,
+                                        marginBottom: 16,
+                                        overflow: 'hidden',
+                                        borderWidth: 1,
+                                        borderColor,
+                                    },
+                                    !isDark && SHADOWS.card,
+                                ]}
                             >
-                                {/* Image */}
-                                <View className="h-48 bg-slate-200 dark:bg-gray-700">
-                                    <Image source={fest.image} className="w-full h-full" resizeMode="cover" />
-                                    {/* Month*/}
-                                    <View className="absolute top-3.5 left-3.5 bg-slate-950/65 px-3 py-1 rounded-full">
-                                        <Text className="text-white font-bold text-[11px]">{fest.month}</Text>
+                                <View style={{ height: 192, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}>
+                                    <Image source={fest.image} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                                    <View style={{ position: 'absolute', top: 14, left: 14, backgroundColor: 'rgba(19,27,46,0.72)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 }}>
+                                        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{fest.month}</Text>
                                     </View>
-                                    {/* Duration*/}
-                                    <View className="absolute top-3.5 right-3.5 bg-slate-950/65 px-3 py-1 rounded-full">
-                                        <Text className="text-amber-300 font-bold text-[11px]">{fest.duration}</Text>
+                                    <View style={{ position: 'absolute', top: 14, right: 14, backgroundColor: 'rgba(19,27,46,0.72)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 }}>
+                                        <Text style={{ color: COLORS.secondaryContainer, fontWeight: '800', fontSize: 11 }}>{fest.duration}</Text>
                                     </View>
                                 </View>
 
-                                {/* collapsed Card Body */}
-                                <View className="px-5 pt-4 pb-5">
-
-                                    {/* Title */}
-                                    <View className="flex-row items-start justify-between mb-1.5">
-                                        <Text className="text-slate-950 dark:text-white font-extrabold text-[18px] leading-6 flex-1 mr-3" numberOfLines={2}>{fest.name}</Text>
-                                        <View className="rounded-full px-3 py-1.5 flex-shrink-0 mt-0.5" style={{ backgroundColor: isDark ? badge.darkBg : badge.bg }}>
-                                            <Text className="font-bold text-[12px]" style={{ color: isDark ? badge.darkText : badge.text }}>{fest.religion}</Text>
+                                <View style={{ padding: 18 }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6 }}>
+                                        <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 18, lineHeight: 24, flex: 1, marginRight: 10 }} numberOfLines={2}>
+                                            {fest.name}
+                                        </Text>
+                                        <View style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: isDark ? badge.darkBg : badge.bg }}>
+                                            <Text style={{ fontWeight: '800', fontSize: 11, color: isDark ? badge.darkText : badge.text }}>{fest.religion}</Text>
                                         </View>
                                     </View>
 
-                                    {/* Rating */}
-                                    <View className="flex-row items-center mb-2.5">
-                                        <Image source={star} className="w-3.5 h-3.5" resizeMode="contain" />
-                                        <Text className="text-slate-950 dark:text-white font-bold text-[13px] ml-1">{fest.score.toFixed(1)}</Text>
-                                        <View className="w-1 h-1 rounded-full bg-slate-200 dark:bg-slate-600 mx-2" />
-                                        <Text className="text-slate-400 dark:text-slate-400 text-[12px] font-medium flex-1" numberOfLines={1}>{fest.location}</Text>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 4 }}>
+                                        <MaterialIcons name="star" size={15} color="#F59E0B" />
+                                        <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 13 }}>{fest.score.toFixed(1)}</Text>
+                                        <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                                            · {fest.location}
+                                        </Text>
                                     </View>
 
-                                    {/* Description */}
-                                    <Text className="text-slate-500 dark:text-slate-300 text-[13px] leading-5 font-normal mb-3.5" numberOfLines={isExpanded ? undefined : 2}>{fest.desc}</Text>
+                                    <Text style={{ color: isDark ? '#cbd5e1' : COLORS.onSurfaceVariant, fontSize: 13, lineHeight: 20, marginBottom: 12 }} numberOfLines={isExpanded ? undefined : 2}>
+                                        {fest.desc}
+                                    </Text>
 
-                                    {/* Expanded Details */}
                                     {isExpanded && (
                                         <View>
-                                            <View className="h-px bg-slate-200 dark:bg-slate-700 mb-4" />
+                                            <View style={{ height: 1, backgroundColor: borderColor, marginBottom: 14 }} />
 
-                                            {/* Info Grid */}
-                                            <View className="mb-1.5">
-                                                <InfoGrid
-                                                    isDark={isDark}
-                                                    items={[
-                                                        { label: 'Dates', value: `${fest.start} – ${fest.end}` },
-                                                        { label: 'Peak', value: fest.peak },
-                                                        { label: 'Crowd', value: fest.crowd },
-                                                        { label: 'Type', value: fest.type },
-                                                        { label: 'Venue', value: fest.venue },
-                                                        { label: 'Best For', value: fest.best_for },
-                                                    ]}
-                                                />
-                                            </View>
+                                            <InfoGrid
+                                                isDark={isDark}
+                                                items={[
+                                                    { label: 'Dates', value: `${fest.start} – ${fest.end}` },
+                                                    { label: 'Peak', value: fest.peak },
+                                                    { label: 'Crowd', value: fest.crowd },
+                                                    { label: 'Type', value: fest.type },
+                                                    { label: 'Venue', value: fest.venue },
+                                                    { label: 'Best For', value: fest.best_for },
+                                                ]}
+                                            />
 
-                                            <View className="h-px bg-slate-200 dark:bg-slate-700 my-4" />
+                                            <View style={{ height: 1, backgroundColor: borderColor, marginVertical: 14 }} />
 
-                                            {/* Icon detail */}
-                                            <DetailRow isDark={isDark} icon={tshirtIcon} label="Dress Code" value={fest.dress_code} />
-                                            <DetailRow isDark={isDark} icon={cameraIcon} label="Photography" value={fest.photography} />
-                                            <DetailRow isDark={isDark} icon={tipsIcon} label="Travel Tip" value={fest.tips} />
-                                            <DetailRow isDark={isDark} icon={cuisineIcon} label="Cuisine" value={fest.cuisine} />
+                                            <DetailRow isDark={isDark} iconName="checkroom" label="Dress Code" value={fest.dress_code} />
+                                            <DetailRow isDark={isDark} iconName="photo-camera" label="Photography" value={fest.photography} />
+                                            <DetailRow isDark={isDark} iconName="lightbulb-outline" label="Travel Tip" value={fest.tips} />
+                                            <DetailRow isDark={isDark} iconName="restaurant" label="Cuisine" value={fest.cuisine} />
 
-                                            <View className="h-px bg-slate-200 dark:bg-slate-700 my-4" />
+                                            <View style={{ height: 1, backgroundColor: borderColor, marginVertical: 14 }} />
 
                                             <View>
-                                                <View className="flex-row items-center mb-2.5">
-                                                    <Image source={locationIcon} className="w-3.5 h-3.5 mr-2" resizeMode="contain" />
-                                                    <Text className="text-slate-950 dark:text-white font-bold text-[13px]">Nearby Attraction places</Text>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 6 }}>
+                                                    <MaterialIcons name="place" size={18} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                                    <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 14 }}>
+                                                        Nearby Attraction Places
+                                                    </Text>
                                                 </View>
 
                                                 {nearbyLoading[fest.id] ? (
-                                                    <ActivityIndicator size="large" color="#f87171" className="my-6" />
+                                                    <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: 20 }} />
                                                 ) : (
                                                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                                                        <View className="flex-row py-3 px-6 -ml-6">
+                                                        <View style={{ flexDirection: 'row', paddingVertical: 6, gap: 12 }}>
                                                             {(nearbymap[fest.id] && nearbymap[fest.id].length > 0) ? nearbymap[fest.id].map((attraction, i) => (
-                                                                <View key={i} className="pl-6">
-                                                                    <View className="bg-white dark:bg-gray-800 h-80 w-64 rounded-xl overflow-hidden relative border border-gray-100 dark:border-gray-700">
-                                                                        <ImageWithFallback source={{ uri: proxyImage(attraction.image_url) }} style={{ width: '100%', height: 144 }} resizeMode="cover" />
-                                                                        <View className="left-0 right-0 top-[50%] bg-white dark:bg-gray-800 rounded-b-xl bottom-0 absolute">
-                                                                            <Text className="text-black dark:text-white text-l font-bold pt-2 pl-4">{attraction.attraction_name}</Text>
-                                                                            <View className="flex-row py-2 pl-4">
-                                                                                <Image source={star} className="h-4 w-4" />
-                                                                                <Text className="text-sm font-medium text-black dark:text-white pl-2">{attraction.rating}</Text>
-                                                                                {attraction.distanceKm != null && (
-                                                                                    <Text className="text-sm font-medium text-gray-400 pl-2">• {attraction.distanceKm} km away</Text>
-                                                                                )}
-                                                                            </View>
-                                                                            <ScrollView style={{ maxHeight: 90 }} showsVerticalScrollIndicator={true}>
-                                                                                <Text className="text-sm font-medium text-gray-400 px-4">{attraction.description}</Text>
-                                                                            </ScrollView>
+                                                                <View key={i} style={{
+                                                                    backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainerLow,
+                                                                    width: 240,
+                                                                    borderRadius: 18,
+                                                                    overflow: 'hidden',
+                                                                    borderWidth: 1,
+                                                                    borderColor,
+                                                                }}>
+                                                                    <ImageWithFallback source={{ uri: proxyImage(attraction.image_url) }} style={{ width: '100%', height: 126 }} resizeMode="cover" />
+                                                                    <View style={{ padding: 12 }}>
+                                                                        <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14, fontWeight: '800' }} numberOfLines={1}>
+                                                                            {attraction.attraction_name}
+                                                                        </Text>
+                                                                        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 }}>
+                                                                            <MaterialIcons name="star" size={14} color="#F59E0B" />
+                                                                            <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#fff' : COLORS.onSurface }}>{attraction.rating}</Text>
+                                                                            {attraction.distanceKm != null && (
+                                                                                <Text style={{ fontSize: 11, color: isDark ? '#94a3b8' : COLORS.outline }}>· {attraction.distanceKm} km away</Text>
+                                                                            )}
                                                                         </View>
+                                                                        <Text style={{ fontSize: 12, lineHeight: 17, color: isDark ? '#cbd5e1' : COLORS.onSurfaceVariant, marginTop: 6 }} numberOfLines={3}>
+                                                                            {attraction.description}
+                                                                        </Text>
                                                                     </View>
                                                                 </View>
                                                             )) : (
-                                                                <Text className="text-gray-400 text-sm">No attraction details found.</Text>
+                                                                <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13 }}>No attraction details found.</Text>
                                                             )}
                                                         </View>
                                                     </ScrollView>
@@ -372,7 +382,12 @@ export default function Festivals({ navigation }) {
                                     )}
 
                                     {!isExpanded && (
-                                        <Text className="text-slate-300 dark:text-slate-500 text-[11px] font-semibold mt-0.5">Tap to see full details</Text>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                            <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 12, fontWeight: '700' }}>
+                                                Tap to see full details
+                                            </Text>
+                                            <MaterialIcons name="keyboard-arrow-down" size={16} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                        </View>
                                     )}
                                 </View>
                             </TouchableOpacity>
@@ -392,11 +407,11 @@ function InfoGrid({ items, isDark }) {
     return (
         <View>
             {rows.map((row, ri) => (
-                <View key={ri} className="flex-row mb-3">
+                <View key={ri} style={{ flexDirection: 'row', marginBottom: 10 }}>
                     {row.map((item, ci) => (
-                        <View key={ci} className={`flex-1 ${ci === 0 ? 'pr-4' : ''}`}>
-                            <Text className="text-slate-400 text-[11px] font-semibold mb-1">{item.label}</Text>
-                            <Text className={`text-[13px] font-bold ${isDark ? 'text-white' : 'text-slate-950'}`}>{item.value}</Text>
+                        <View key={ci} style={{ flex: 1, paddingRight: ci === 0 ? 12 : 0 }}>
+                            <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 11, fontWeight: '600', marginBottom: 2 }}>{item.label}</Text>
+                            <Text style={{ fontSize: 12.5, fontWeight: '700', color: isDark ? '#fff' : COLORS.onSurface }}>{item.value}</Text>
                         </View>
                     ))}
                 </View>
@@ -405,15 +420,23 @@ function InfoGrid({ items, isDark }) {
     );
 }
 
-function DetailRow({ icon, label, value, isDark }) {
+function DetailRow({ iconName, label, value, isDark }) {
     return (
-        <View className="flex-row items-start mb-3.5">
-            <View className={`w-8 h-8 rounded-[8px] items-center justify-center mr-3 border ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-[#F8FAFC] border-[#F1F5F9]'}`}>
-                <Image source={icon} style={{ width: 17, height: 17 }} resizeMode="contain" />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 }}>
+            <View style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 12,
+                backgroundColor: isDark ? 'rgba(30,64,175,0.25)' : COLORS.primaryFixed,
+            }}>
+                <MaterialIcons name={iconName} size={18} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
             </View>
-            <View className="flex-1">
-                <Text className="text-[#94A3B8] text-[11px] font-semibold mb-1">{label}</Text>
-                <Text className={`text-[13px] font-semibold ${isDark ? 'text-white' : 'text-[#1E293B]'}`} style={{ lineHeight: 19 }}>{value}</Text>
+            <View style={{ flex: 1 }}>
+                <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 11, fontWeight: '600', marginBottom: 2 }}>{label}</Text>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: isDark ? '#e2e8f0' : COLORS.onSurface, lineHeight: 19 }}>{value}</Text>
             </View>
         </View>
     );

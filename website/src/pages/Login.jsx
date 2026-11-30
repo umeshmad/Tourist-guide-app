@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import Icon from '../components/Icon';
-import BASE_URL from '../config';
+import BASE_URL from '../../../BackEnd/config.js';
 
 export default function Login({ onLogin, onSwitchToRegister }) {
     const [email, setEmail] = useState('');

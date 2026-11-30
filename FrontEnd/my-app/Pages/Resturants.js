@@ -9,11 +9,15 @@ import drop from '../assets/drop.png';
 import dropw from '../assets/drop-w.png';
 import location from '../assets/location-pin.png';
 import { useRoute } from '@react-navigation/native';
-import BASE_URL from '../config';
+import BASE_URL from '../../../BackEnd/config.js';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { openGoogleReviews } from '../utils/reviewUtils';
+import { MaterialIcons } from '@expo/vector-icons';
 import ImageWithFallback from '../components/ImageWithFallback';
+import ScreenHeader from '../components/ScreenHeader';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 
 export default function Resturants() {
 
@@ -138,49 +142,115 @@ export default function Resturants() {
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView className="bg-white dark:bg-gray-900 flex-1" edges={['top', 'right', 'left']}>
+            <SafeAreaView className="flex-1 bg-[#faf8ff] dark:bg-slate-950" edges={['top', 'right', 'left']}>
+                <ScenicBackground source={STITCH_IMAGES.sriLankanCuisine} />
+                <ScreenHeader title="Dining & Cuisine" subtitle="Voyage Ceylon" mode="stack" />
 
-                {/* Search Bar */}
-                <View className="px-4 pt-6 pb-3">
-                    <View className="flex-row items-center bg-gray-100 dark:bg-gray-800 rounded-2xl py-3 px-4">
-                        <Image source={logo} className="w-5 h-5 opacity-50" style={isDark ? { tintColor: 'white' } : {}} />
+                <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+                    <View className="flex-row items-center gap-1.5">
+                        <MaterialIcons name="restaurant-menu" size={16} color={COLORS.secondary} />
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.secondary, textTransform: 'uppercase', letterSpacing: 1.2 }}>
+                            Flavors of the Island
+                        </Text>
+                    </View>
+                    <Text style={{ fontSize: 24, fontWeight: '800', color: isDark ? '#F8FAFC' : COLORS.onSurface, letterSpacing: -0.4, marginTop: 2 }}>
+                        Epicurean Journeys
+                    </Text>
+                    <Text style={{ fontSize: 12, color: isDark ? '#94A3B8' : COLORS.onSurfaceVariant, marginTop: 2 }}>
+                        Explore clay-pot curries, colonial tea lounges & oceanfront grills
+                    </Text>
+                </View>
+
+                {/* Frosted Glass Search Bar */}
+                <View style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 10 }}>
+                    <View
+                        style={[
+                            {
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                borderRadius: 9999,
+                                backgroundColor: isDark ? 'rgba(30,41,59,0.9)' : 'rgba(255,255,255,0.92)',
+                                borderWidth: 1,
+                                borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)',
+                                paddingHorizontal: 16,
+                                paddingVertical: 11,
+                                gap: 10,
+                            },
+                            SHADOWS.card,
+                        ]}
+                    >
+                        <MaterialIcons name="search" size={20} color={COLORS.primaryContainer} />
                         <TextInput
-                            placeholder="Search restaurants, cuisine, city..."
-                            placeholderTextColor={isDark ? "#9CA3AF" : "#9CA3AF"}
-                            className="pl-3 text-[14px] flex-1 text-gray-800 dark:text-gray-200"
+                            placeholder="Search restaurants, cuisine, dishes, city..."
+                            placeholderTextColor={COLORS.outline}
+                            style={{ flex: 1, fontSize: 14, color: isDark ? '#F8FAFC' : COLORS.onSurface, padding: 0 }}
+                            value={search}
                             onChangeText={(text) => { setSearch(text); fetchResturants(text, selected); }}
                         />
                     </View>
                 </View>
 
-                {/* Category */}
-                <View className="flex-row px-4 pb-3 w-full justify-between">
-                    {['ALL', 'Italian', 'Chinese', 'Sri Lankan'].map((item, index, arr) => (
-                        <TouchableOpacity
-                            key={item}
-                            onPress={() => { setSelected(item); fetchResturants(search, item); }}
-                            className={`flex-1 items-center justify-center rounded-full py-2.5 ${index < arr.length - 1 ? 'mr-2' : ''} border ${selected === item ? 'bg-orange-500 border-orange-500' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'}`}
-                        >
-                            <Text className={`text-xs font-bold ${selected === item ? 'text-white' : 'text-gray-600 dark:text-gray-300'}`} numberOfLines={1}>{item}</Text>
-                        </TouchableOpacity>
-                    ))}
+                {/* Cuisine Pills */}
+                <View className="flex-row px-5 pb-3 w-full gap-2">
+                    {['ALL', 'Italian', 'Chinese', 'Sri Lankan'].map((item) => {
+                        const active = selected === item;
+                        return (
+                            <TouchableOpacity
+                                key={item}
+                                onPress={() => { setSelected(item); fetchResturants(search, item); }}
+                                style={[
+                                    {
+                                        flex: 1,
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        borderRadius: 9999,
+                                        paddingVertical: 9,
+                                        backgroundColor: active ? COLORS.secondary : isDark ? 'rgba(30,41,59,0.88)' : 'rgba(255,255,255,0.9)',
+                                    },
+                                    SHADOWS.subtle,
+                                ]}
+                            >
+                                <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#ffffff' : isDark ? '#E2E8F0' : COLORS.onSurfaceVariant }} numberOfLines={1}>
+                                    {item}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
                 </View>
 
                 {/* Popular Restaurants */}
                 {populerResturants.length > 0 && (
-                    <View className="px-4 pb-2">
-                        <Text className="text-gray-900 dark:text-white font-extrabold text-xl mb-3">Popular Restaurants</Text>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View className="px-5 pb-2">
+                        <Text style={{ fontSize: 18, fontWeight: '700', color: isDark ? '#F8FAFC' : COLORS.onSurface, marginBottom: 10 }}>
+                            Popular Restaurants
+                        </Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
                             {populerResturants.map((r, index) => (
-                                <View key={index} className="rounded-2xl overflow-hidden mr-4 border border-gray-100 dark:border-gray-700 w-60 h-44" style={{ elevation: isDark ? 0 : 3 }}>
+                                <View
+                                    key={index}
+                                    style={[
+                                        {
+                                            width: 228,
+                                            height: 158,
+                                            borderRadius: 18,
+                                            overflow: 'hidden',
+                                            backgroundColor: '#E2E8F0',
+                                        },
+                                        SHADOWS.card,
+                                    ]}
+                                >
                                     <ImageWithFallback source={{ uri: proxyImage(r.image_url_1) }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
-                                    <View className="absolute top-0 left-0 right-0 bottom-0 bg-black/45 justify-end p-4">
-                                        <Text className="text-white font-bold text-base" numberOfLines={1}>{r.restaurant_name.replace(/ Restaurant$/i, '')}</Text>
-                                        <Text className="text-gray-300 text-xs mt-0.5">{r.amenity_type} • {r.dining_type}</Text>
-                                        <View className="flex-row items-center mt-1">
-                                            <Image source={star} className="h-3 w-3" />
-                                            <Text className="text-white text-xs font-semibold pl-1">{r.rating}</Text>
-                                            <Text className="text-gray-300 text-xs pl-1.5">({r.review_count})</Text>
+                                    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(19,27,46,0.42)', justifyContent: 'flex-end', padding: 12 }}>
+                                        <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 15 }} numberOfLines={1}>
+                                            {r.restaurant_name.replace(/ Restaurant$/i, '')}
+                                        </Text>
+                                        <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 2 }}>
+                                            {r.amenity_type} • {r.dining_type}
+                                        </Text>
+                                        <View className="flex-row items-center mt-1 gap-1">
+                                            <MaterialIcons name="star" size={13} color={COLORS.secondaryContainer} />
+                                            <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>{r.rating}</Text>
+                                            <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11 }}>({r.review_count})</Text>
                                         </View>
                                     </View>
                                 </View>
@@ -190,9 +260,13 @@ export default function Resturants() {
                 )}
 
                 {/* All Restaurants */}
-                <View className="px-4 pt-3 pb-2">
-                    <Text className="text-gray-900 dark:text-white font-extrabold text-xl">All Restaurants</Text>
-                    <Text className="text-gray-400 text-sm">{resturant.length} restaurants found</Text>
+                <View className="px-5 pt-3 pb-2">
+                    <Text style={{ fontSize: 18, fontWeight: '800', color: isDark ? '#F8FAFC' : COLORS.onSurface }}>
+                        All Restaurants
+                    </Text>
+                    <Text style={{ fontSize: 12, color: isDark ? '#94A3B8' : COLORS.onSurfaceVariant }}>
+                        {resturant.length} restaurants found
+                    </Text>
                 </View>
 
                 <FlatList
@@ -200,51 +274,93 @@ export default function Resturants() {
                     keyExtractor={(item, index) => index.toString()}
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30 }}
-                    renderItem={({ item: resturant, index }) => (
-                        <View className="mb-3">
+                    renderItem={({ item: resturant, index }) => {
+                        const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
+                        const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+                        return (
+                        <View style={{ marginBottom: 14 }}>
 
                             {/* Collapsed Card */}
                             {expand !== index && (
                                 <TouchableOpacity
                                     onPress={() => { setExpand(index); fetchNearBY(resturant.nearby_attractions); }}
-                                    className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 w-full overflow-hidden"
-                                    style={{ elevation: isDark ? 0 : 3 }}
+                                    style={[
+                                        {
+                                            backgroundColor: cardBg,
+                                            borderRadius: 22,
+                                            borderWidth: 1,
+                                            borderColor,
+                                            overflow: 'hidden',
+                                        },
+                                        !isDark && SHADOWS.card,
+                                    ]}
                                     activeOpacity={0.92}
                                 >
-                                    {/* Image */}
-                                    <View className="relative w-full bg-gray-200 dark:bg-gray-700" style={{ height: 144 }}>
+                                    <View style={{ position: 'relative', width: '100%', height: 156, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}>
                                         <ImageWithFallback
                                             source={{ uri: proxyImage(resturant.image_url_1) }}
-                                            style={{ width: '100%', height: 144 }}
+                                            style={{ width: '100%', height: 156 }}
                                             resizeMode="cover"
                                         />
-                                        {/* Dining type */}
-                                        <View className="absolute top-3 left-3 bg-orange-500 rounded-xl px-2.5 py-1">
-                                            <Text className="text-white text-xs font-bold">{resturant.dining_type || resturant.amenity_type}</Text>
+                                        <View style={{
+                                            position: 'absolute',
+                                            top: 12,
+                                            left: 12,
+                                            backgroundColor: COLORS.secondaryContainer,
+                                            borderRadius: 999,
+                                            paddingHorizontal: 10,
+                                            paddingVertical: 4,
+                                        }}>
+                                            <Text style={{ color: COLORS.onSecondaryFixed, fontSize: 11, fontWeight: '800' }}>
+                                                {resturant.dining_type || resturant.amenity_type}
+                                            </Text>
                                         </View>
-                                        {/* Rating - Click to view Google Reviews in Google Maps */}
                                         <TouchableOpacity
                                             onPress={(e) => {
                                                 e.stopPropagation?.();
                                                 openGoogleReviews(resturant.restaurant_name, resturant.city, resturant.latitude, resturant.longitude);
                                             }}
                                             activeOpacity={0.7}
-                                            className="absolute top-3 right-3 bg-white dark:bg-gray-900 rounded-xl px-2.5 py-1.5 z-20"
-                                            style={{ elevation: isDark ? 0 : 4 }}
+                                            style={[
+                                                {
+                                                    position: 'absolute',
+                                                    top: 12,
+                                                    right: 12,
+                                                    backgroundColor: isDark ? 'rgba(15,23,42,0.9)' : 'rgba(255,255,255,0.94)',
+                                                    borderRadius: 999,
+                                                    paddingHorizontal: 10,
+                                                    paddingVertical: 5,
+                                                    flexDirection: 'row',
+                                                    alignItems: 'center',
+                                                    gap: 4,
+                                                },
+                                                !isDark && SHADOWS.subtle,
+                                            ]}
                                         >
-                                            <Text className="text-amber-500 font-extrabold text-sm">★ {resturant.rating}</Text>
+                                            <MaterialIcons name="star" size={14} color="#F59E0B" />
+                                            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 12 }}>{resturant.rating}</Text>
                                         </TouchableOpacity>
                                     </View>
 
-                                    {/* Info Row */}
-                                    <View className="px-4 py-3 flex-row items-center justify-between">
-                                        <View className="flex-1 pr-3">
-                                            <Text className="text-gray-900 dark:text-white text-base font-bold" numberOfLines={1}>{resturant.restaurant_name}</Text>
-                                            <Text className="text-gray-400 text-xs mt-0.5">{resturant.amenity_type} • {resturant.cuisine_type}{resturant.distanceKm ? ` • ${resturant.distanceKm} km away` : ''}</Text>
-                                            <Text className="text-gray-300 dark:text-gray-500 text-xs mt-0.5">({resturant.review_count} reviews)</Text>
+                                    <View style={{ paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                        <View style={{ flex: 1, paddingRight: 12 }}>
+                                            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 16, fontWeight: '800' }} numberOfLines={1}>
+                                                {resturant.restaurant_name}
+                                            </Text>
+                                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginTop: 3 }} numberOfLines={1}>
+                                                {resturant.amenity_type} · {resturant.cuisine_type}{resturant.distanceKm ? ` · ${resturant.distanceKm} km away` : ''}
+                                            </Text>
+                                            <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 11, marginTop: 4 }}>
+                                                ({resturant.review_count} reviews)
+                                            </Text>
                                         </View>
-                                        <View className="bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-500 rounded-xl px-3 py-1.5">
-                                            <Text className="text-orange-500 dark:text-orange-400 text-xs font-bold">View</Text>
+                                        <View style={{
+                                            backgroundColor: isDark ? 'rgba(30,64,175,0.28)' : COLORS.primaryFixed,
+                                            borderRadius: 999,
+                                            paddingHorizontal: 14,
+                                            paddingVertical: 8,
+                                        }}>
+                                            <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 12, fontWeight: '800' }}>View</Text>
                                         </View>
                                     </View>
                                 </TouchableOpacity>
@@ -252,72 +368,132 @@ export default function Resturants() {
 
                             {/* Expanded Card */}
                             {expand === index && (
-                                <View className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 w-full mb-2 overflow-hidden" style={{ elevation: isDark ? 0 : 3 }}>
-
-                                    <ImageWithFallback source={{ uri: proxyImage(resturant.image_url_1) }} className="w-full h-52" resizeMode="cover" style={{ width: '100%', height: 208 }} />
-
-                                    <TouchableOpacity onPress={() => { setExpand(null); setNearBy([]); }} className="absolute right-4 top-4 bg-black/40 rounded-full p-2">
-                                        <Image source={dropw} className="h-5 w-5" />
-                                    </TouchableOpacity>
-
-                                    <View className="absolute top-4 left-4 bg-orange-500 rounded-2xl px-3 py-1">
-                                        <Text className="text-white text-xs font-bold">{resturant.dining_type}</Text>
+                                <View style={[
+                                    {
+                                        backgroundColor: cardBg,
+                                        borderRadius: 24,
+                                        borderWidth: 1,
+                                        borderColor,
+                                        overflow: 'hidden',
+                                    },
+                                    !isDark && SHADOWS.card,
+                                ]}>
+                                    <View style={{ position: 'relative' }}>
+                                        <ImageWithFallback
+                                            source={{ uri: proxyImage(resturant.image_url_1) }}
+                                            resizeMode="cover"
+                                            style={{ width: '100%', height: 210, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}
+                                        />
+                                        <TouchableOpacity
+                                            onPress={() => { setExpand(null); setNearBy([]); }}
+                                            style={{
+                                                position: 'absolute',
+                                                right: 14,
+                                                top: 14,
+                                                backgroundColor: 'rgba(19,27,46,0.6)',
+                                                borderRadius: 999,
+                                                width: 36,
+                                                height: 36,
+                                                justifyContent: 'center',
+                                                alignItems: 'center',
+                                            }}
+                                        >
+                                            <MaterialIcons name="keyboard-arrow-up" size={22} color="#fff" />
+                                        </TouchableOpacity>
+                                        <View style={{
+                                            position: 'absolute',
+                                            top: 14,
+                                            left: 14,
+                                            backgroundColor: COLORS.secondaryContainer,
+                                            borderRadius: 999,
+                                            paddingHorizontal: 12,
+                                            paddingVertical: 5,
+                                        }}>
+                                            <Text style={{ color: COLORS.onSecondaryFixed, fontSize: 11, fontWeight: '800' }}>{resturant.dining_type}</Text>
+                                        </View>
                                     </View>
 
-                                    <View className="p-4 bg-white dark:bg-gray-800">
-
-                                        <View className="flex-row justify-between items-start">
-                                            <View className="flex-1 pr-2">
-                                                <Text className="text-xl text-black dark:text-white font-bold">{resturant.restaurant_name}</Text>
+                                    <View style={{ padding: 18 }}>
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                            <View style={{ flex: 1, paddingRight: 10 }}>
+                                                <Text style={{ fontSize: 20, color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800' }}>
+                                                    {resturant.restaurant_name}
+                                                </Text>
                                                 <TouchableOpacity
                                                     onPress={() => openGoogleReviews(resturant.restaurant_name, resturant.city)}
                                                     activeOpacity={0.7}
-                                                    className="flex-row items-center mt-1 self-start"
+                                                    style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, alignSelf: 'flex-start', gap: 5 }}
                                                 >
-                                                    <Image source={star} className="h-4 w-4" />
-                                                    <Text className="text-l font-medium text-black dark:text-white pl-2">{resturant.rating}</Text>
-                                                    <Text className="text-xs text-gray-400 pl-2">({resturant.review_count} reviews)</Text>
+                                                    <MaterialIcons name="star" size={16} color="#F59E0B" />
+                                                    <Text style={{ fontSize: 14, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>{resturant.rating}</Text>
+                                                    <Text style={{ fontSize: 12, color: isDark ? '#94a3b8' : COLORS.outline }}>({resturant.review_count} reviews)</Text>
                                                 </TouchableOpacity>
                                             </View>
-                                            <View className="bg-orange-100 dark:bg-orange-900/40 rounded-lg px-2 py-1">
-                                                <Text className="text-orange-600 dark:text-orange-400 text-xs font-bold">{resturant.cuisine_type}</Text>
+                                            <View style={{
+                                                backgroundColor: isDark ? 'rgba(30,64,175,0.28)' : COLORS.primaryFixed,
+                                                borderRadius: 999,
+                                                paddingHorizontal: 10,
+                                                paddingVertical: 5,
+                                            }}>
+                                                <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 11, fontWeight: '700' }}>
+                                                    {resturant.cuisine_type}
+                                                </Text>
                                             </View>
                                         </View>
 
-                                        <View className="flex-row items-center mt-2">
-                                            <Image source={location} className="h-4 w-4" />
-                                            <Text className="text-sm text-gray-500 dark:text-gray-400 pl-2">{resturant.address}, {resturant.city}, {resturant.district}, {resturant.province}{resturant.distanceKm ? ` • ${resturant.distanceKm} km away` : ''}</Text>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, gap: 6 }}>
+                                            <MaterialIcons name="location-on" size={16} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                            <Text style={{ fontSize: 13, color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, flex: 1 }}>
+                                                {resturant.address}, {resturant.city}, {resturant.district}, {resturant.province}{resturant.distanceKm ? ` · ${resturant.distanceKm} km away` : ''}
+                                            </Text>
                                         </View>
 
                                         {resturant.vegetarian_friendly === 'Yes' && (
-                                            <View className="flex-row items-center mt-2">
-                                                <View className="bg-green-100 dark:bg-green-900/30 rounded-2xl px-3 py-1">
-                                                    <Text className="text-green-600 dark:text-green-400 text-xs font-bold">Vegetarian Friendly</Text>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+                                                <View style={{
+                                                    flexDirection: 'row',
+                                                    alignItems: 'center',
+                                                    gap: 5,
+                                                    backgroundColor: isDark ? 'rgba(0,86,58,0.3)' : COLORS.tertiaryFixed,
+                                                    borderRadius: 999,
+                                                    paddingHorizontal: 12,
+                                                    paddingVertical: 5,
+                                                }}>
+                                                    <MaterialIcons name="eco" size={14} color={isDark ? COLORS.tertiaryFixedDim : COLORS.tertiary} />
+                                                    <Text style={{ color: isDark ? COLORS.tertiaryFixedDim : COLORS.onTertiaryFixedVariant, fontSize: 11, fontWeight: '700' }}>
+                                                        Vegetarian Friendly
+                                                    </Text>
                                                 </View>
                                             </View>
                                         )}
 
-                                        <View className="h-[1px] bg-gray-200 dark:bg-gray-700 my-4" />
+                                        <View style={{ height: 1, backgroundColor: borderColor, marginVertical: 16 }} />
 
                                         {(resturant.opening_hours || resturant.phone || resturant.website) && (
-                                            <View className="flex-row flex-wrap py-3">
+                                            <View style={{ gap: 8, marginBottom: 8 }}>
                                                 {resturant.opening_hours ? (
-                                                    <View className="w-full my-1 flex-row items-center">
-                                                        <Text className="text-gray-400 text-xs font-semibold mr-1">Hours:</Text>
-                                                        <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold flex-1">{resturant.opening_hours}</Text>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                                        <MaterialIcons name="schedule" size={16} color={isDark ? '#94a3b8' : COLORS.outline} />
+                                                        <Text style={{ color: isDark ? '#cbd5e1' : COLORS.onSurface, fontSize: 12, fontWeight: '600', flex: 1 }}>
+                                                            {resturant.opening_hours}
+                                                        </Text>
                                                     </View>
                                                 ) : null}
                                                 {resturant.phone ? (
-                                                    <View className="w-full my-1 flex-row items-center">
-                                                        <Text className="text-gray-400 text-xs font-semibold mr-1">Phone:</Text>
-                                                        <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold">{resturant.phone}</Text>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                                        <MaterialIcons name="phone" size={16} color={isDark ? '#94a3b8' : COLORS.outline} />
+                                                        <Text style={{ color: isDark ? '#cbd5e1' : COLORS.onSurface, fontSize: 12, fontWeight: '600' }}>
+                                                            {resturant.phone}
+                                                        </Text>
                                                     </View>
                                                 ) : null}
                                                 {resturant.website ? (
-                                                    <View className="w-full my-1 flex-row items-center">
-                                                        <Text className="text-gray-400 text-xs font-semibold mr-1">Website:</Text>
-                                                        <TouchableOpacity onPress={() => Linking.openURL(resturant.website)}>
-                                                            <Text className="text-orange-500 dark:text-orange-400 text-xs font-bold" numberOfLines={1}>{resturant.website}</Text>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                                        <MaterialIcons name="language" size={16} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                                        <TouchableOpacity onPress={() => Linking.openURL(resturant.website)} style={{ flex: 1 }}>
+                                                            <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+                                                                {resturant.website}
+                                                            </Text>
                                                         </TouchableOpacity>
                                                     </View>
                                                 ) : null}
@@ -325,63 +501,131 @@ export default function Resturants() {
                                         )}
 
                                         {nearby.length > 0 && (
-                                            <View className="mt-4">
-                                                <Text className="text-black dark:text-white font-bold text-l mb-2">Nearby Attractions</Text>
+                                            <View style={{ marginTop: 12 }}>
+                                                <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 15, marginBottom: 10 }}>
+                                                    Nearby Attractions
+                                                </Text>
                                                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                                                    {nearby.map((place, index) => (
-                                                        <TouchableOpacity onPress={() => navigation.navigate("Attraction", {
-                                                            selectAttraction: place,
-                                                            expand: true
-                                                        })}>
-                                                            <View key={index} className="mr-3 w-44 bg-white dark:bg-gray-700 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-600">
-                                                                <ImageWithFallback source={{ uri: proxyImage(place.image_url) }} style={{ width: 176, height: 110 }} resizeMode="cover" />
-                                                                <View className="p-2">
-                                                                    <Text className="text-black dark:text-white font-bold text-xs" numberOfLines={1}>{place.attraction_name}</Text>
-                                                                    <View className="flex-row items-center mt-1">
-                                                                        <Image source={star} className="h-3 w-3" />
-                                                                        <Text className="text-xs text-black dark:text-white pl-1">{place.rating}</Text>
+                                                    <View style={{ flexDirection: 'row', gap: 12 }}>
+                                                        {nearby.map((place, idx) => (
+                                                            <TouchableOpacity
+                                                                key={idx}
+                                                                onPress={() => navigation.navigate("Attraction", {
+                                                                    selectAttraction: place,
+                                                                    expand: true
+                                                                })}
+                                                                style={{
+                                                                    width: 176,
+                                                                    backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainerLow,
+                                                                    borderRadius: 16,
+                                                                    overflow: 'hidden',
+                                                                    borderWidth: 1,
+                                                                    borderColor,
+                                                                }}
+                                                            >
+                                                                <ImageWithFallback source={{ uri: proxyImage(place.image_url) }} style={{ width: 176, height: 104 }} resizeMode="cover" />
+                                                                <View style={{ padding: 10 }}>
+                                                                    <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 12 }} numberOfLines={1}>
+                                                                        {place.attraction_name}
+                                                                    </Text>
+                                                                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 }}>
+                                                                        <MaterialIcons name="star" size={12} color="#F59E0B" />
+                                                                        <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#fff' : COLORS.onSurface }}>{place.rating}</Text>
                                                                     </View>
-                                                                    <Text className="text-gray-400 dark:text-gray-400 text-xs mt-1" numberOfLines={2}>{place.description}</Text>
+                                                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 11, marginTop: 4 }} numberOfLines={2}>
+                                                                        {place.description}
+                                                                    </Text>
                                                                 </View>
-                                                            </View>
-                                                        </TouchableOpacity>
-                                                    ))}
+                                                            </TouchableOpacity>
+                                                        ))}
+                                                    </View>
                                                 </ScrollView>
                                             </View>
                                         )}
 
-                                        <View className="h-[1px] bg-gray-200 dark:bg-gray-700 my-4" />
+                                        <View style={{ height: 1, backgroundColor: borderColor, marginVertical: 16 }} />
 
-                                        <View className="flex-row justify-between items-center">
-                                            <TouchableOpacity onPress={() => openMap(resturant.google_maps_link)} className="flex-1 border border-orange-500 rounded-3xl py-3 mr-2 justify-center items-center">
-                                                <Text className="text-orange-500 text-l font-bold">Map</Text>
+                                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                                            <TouchableOpacity
+                                                onPress={() => openMap(resturant.google_maps_link)}
+                                                style={{
+                                                    flex: 1,
+                                                    borderWidth: 1.5,
+                                                    borderColor: isDark ? COLORS.primaryFixedDim : COLORS.primary,
+                                                    borderRadius: 999,
+                                                    paddingVertical: 12,
+                                                    flexDirection: 'row',
+                                                    justifyContent: 'center',
+                                                    alignItems: 'center',
+                                                    gap: 6,
+                                                }}
+                                            >
+                                                <MaterialIcons name="map" size={18} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                                <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 13, fontWeight: '800' }}>Map</Text>
                                             </TouchableOpacity>
-                                            <TouchableOpacity onPress={() => openSlotPicker(resturant, index)} className="flex-1 bg-orange-500 rounded-3xl py-3 ml-2 justify-center items-center">
-                                                <Text className="text-white text-l font-bold">+ Add to Plan</Text>
+                                            <TouchableOpacity
+                                                onPress={() => openSlotPicker(resturant, index)}
+                                                style={{
+                                                    flex: 1,
+                                                    backgroundColor: COLORS.primary,
+                                                    borderRadius: 999,
+                                                    paddingVertical: 12,
+                                                    flexDirection: 'row',
+                                                    justifyContent: 'center',
+                                                    alignItems: 'center',
+                                                    gap: 6,
+                                                }}
+                                            >
+                                                <MaterialIcons name="add-circle-outline" size={18} color="#fff" />
+                                                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>Add to Plan</Text>
                                             </TouchableOpacity>
                                         </View>
-
                                     </View>
                                 </View>
                             )}
 
                         </View>
-                    )}
+                        );
+                    }}
                 />
 
             </SafeAreaView>
             <Modal visible={!!slotModelFor} transparent animationType='fade' onRequestClose={() => setSlotModelFor(null)}>
-                <View className="flex-1 bg-black/40 justify-center items-center">
-                    <View className="bg-white dark:bg-gray-800 rounded-2xl p-5 w-72">
-                        <Text className="text-gray-900 dark:text-white font-bold text-base mb-3">When is this for?</Text>
+                <View style={{ flex: 1, backgroundColor: 'rgba(19,27,46,0.55)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+                    <View style={[
+                        {
+                            backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainerLowest,
+                            borderRadius: 24,
+                            padding: 22,
+                            width: 300,
+                            borderWidth: 1,
+                            borderColor: isDark ? 'rgba(255,255,255,0.1)' : COLORS.outlineVariant,
+                        },
+                        SHADOWS.floating,
+                    ]}>
+                        <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 17, marginBottom: 14 }}>
+                            When is this dining for?
+                        </Text>
                         {Attraction_Slots.map((s) => (
-                            <TouchableOpacity key={s.key} onPress={() => confermSlot(s.key)} className="flex-row items-center py-2.5">
-                                <View className="w-5 h-5 rounded-full border-2 border-orange-400 mr-3" />
-                                <Text className="text-gray-700 dark:text-gray-300 text-sm">{s.label}</Text>
+                            <TouchableOpacity
+                                key={s.key}
+                                onPress={() => confermSlot(s.key)}
+                                style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    paddingVertical: 11,
+                                    paddingHorizontal: 12,
+                                    borderRadius: 14,
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : COLORS.surfaceContainerLow,
+                                    marginBottom: 8,
+                                }}
+                            >
+                                <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: COLORS.secondaryContainer, marginRight: 12 }} />
+                                <Text style={{ color: isDark ? '#e2e8f0' : COLORS.onSurface, fontSize: 14, fontWeight: '600' }}>{s.label}</Text>
                             </TouchableOpacity>
                         ))}
-                        <TouchableOpacity onPress={() => setSlotModelFor(null)} className="mt-2">
-                            <Text className="text-gray-400 text-xs text-center">Cancel</Text>
+                        <TouchableOpacity onPress={() => setSlotModelFor(null)} style={{ marginTop: 8, paddingVertical: 8 }}>
+                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>Cancel</Text>
                         </TouchableOpacity>
                     </View>
                 </View>

@@ -1,0 +1,91 @@
+// Voyage Ceylon Design System Tokens (from Stitch DESIGN.md)
+
+export const COLORS = {
+  surface: '#faf8ff',
+  surfaceDim: '#d2d9f4',
+  surfaceBright: '#faf8ff',
+  surfaceContainerLowest: '#ffffff',
+  surfaceContainerLow: '#f2f3ff',
+  surfaceContainer: '#eaedff',
+  surfaceContainerHigh: '#e2e7ff',
+  surfaceContainerHighest: '#dae2fd',
+  onSurface: '#131b2e',
+  onSurfaceVariant: '#444653',
+  inverseSurface: '#283044',
+  inverseOnSurface: '#eef0ff',
+  outline: '#757684',
+  outlineVariant: '#c4c5d5',
+  surfaceTint: '#3755c3',
+
+  primary: '#00288e',
+  onPrimary: '#ffffff',
+  primaryContainer: '#1e40af',
+  onPrimaryContainer: '#a8b8ff',
+  primaryFixed: '#dde1ff',
+  primaryFixedDim: '#b8c4ff',
+  onPrimaryFixed: '#001453',
+  onPrimaryFixedVariant: '#173bab',
+
+  secondary: '#855300',
+  onSecondary: '#ffffff',
+  secondaryContainer: '#fea619',
+  onSecondaryContainer: '#684000',
+  secondaryFixed: '#ffddb8',
+  secondaryFixedDim: '#ffb95f',
+  onSecondaryFixed: '#2a1700',
+  onSecondaryFixedVariant: '#653e00',
+
+  tertiary: '#003d28',
+  onTertiary: '#ffffff',
+  tertiaryContainer: '#00563a',
+  onTertiaryContainer: '#5bcf9e',
+  tertiaryFixed: '#85f8c4',
+  tertiaryFixedDim: '#68dba9',
+  onTertiaryFixed: '#002114',
+  onTertiaryFixedVariant: '#005137',
+
+  error: '#ba1a1a',
+  onError: '#ffffff',
+  errorContainer: '#ffdad6',
+  onErrorContainer: '#93000a',
+  background: '#faf8ff',
+  onBackground: '#131b2e',
+};
+
+export const SHADOWS = {
+  card: {
+    shadowColor: '#131b2e',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.07,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  floating: {
+    shadowColor: '#1e40af',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  subtle: {
+    shadowColor: '#131b2e',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+};
+
+export const STITCH_IMAGES = {
+  pidurangala: require('../assets/stitch/pidurangala_rock.png'),
+  boutiquePool: require('../assets/stitch/boutique_pool.png'),
+  sigiriya: require('../assets/stitch/sigiriya_rock.png'),
+  culturalTriangle: require('../assets/stitch/cultural_triangle.png'),
+  highlandsTea: require('../assets/stitch/highlands_tea.png'),
+  yalaSafari: require('../assets/stitch/yala_safari.png'),
+  mistyHills: require('../assets/stitch/misty_green_hills.png'),
+  dalawellaBeach: require('../assets/stitch/dalawella_beach.png'),
+  tropicalCoastline: require('../assets/stitch/tropical_coastline.png'),
+  mistyTeaWallpaper: require('../assets/stitch/misty_tea_wallpaper.png'),
+  sriLankanCuisine: require('../assets/stitch/sri_lankan_cuisine.png'),
+};

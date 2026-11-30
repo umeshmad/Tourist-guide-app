@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import '../global.css';
-import { View, Text, TouchableOpacity, ScrollView, Switch, Image, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Switch, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColorScheme } from 'nativewind';
-import settingsIcon from '../assets/settings.png';
+import { MaterialIcons } from '@expo/vector-icons';
+import ScreenHeader from '../components/ScreenHeader';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 
 export default function AppSettings() {
     const navigation = useNavigation();
@@ -15,11 +18,8 @@ export default function AppSettings() {
     const [loading, setLoading] = useState(true);
     const [locationServices, setLocationServices] = useState(true);
     const [currency, setCurrency] = useState('USD ($)');
+    const [searchRadius, setSearchRadius] = useState(10);
 
-    // Dynamic Route Recommendations
-    const [searchRadius, setSearchRadius] = useState(10); // in km
-
-    // Load settings
     useEffect(() => {
         const loadSettings = async () => {
             try {
@@ -39,7 +39,6 @@ export default function AppSettings() {
         loadSettings();
     }, []);
 
-    // Save settings
     useEffect(() => {
         if (loading) return;
         const saveSettings = async () => {
@@ -62,25 +61,47 @@ export default function AppSettings() {
         setColorScheme(value ? 'dark' : 'light');
     };
 
+    const cardBg = isDarkTheme ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
+    const borderColor = isDarkTheme ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+
     const SettingsSection = ({ title, children }) => (
-        <View className="mb-6">
-            <Text className="text-gray-900 dark:text-white text-base font-bold mb-3 px-1">{title}</Text>
-            <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden" style={{ elevation: isDarkTheme ? 0 : 1.5 }}>
+        <View style={{ marginBottom: 20 }}>
+            <Text style={{ color: isDarkTheme ? '#fff' : COLORS.onSurface, fontSize: 15, fontWeight: '800', marginBottom: 10, paddingHorizontal: 4 }}>
+                {title}
+            </Text>
+            <View style={[
+                {
+                    backgroundColor: cardBg,
+                    borderRadius: 22,
+                    borderWidth: 1,
+                    borderColor,
+                    overflow: 'hidden',
+                },
+                !isDarkTheme && SHADOWS.card,
+            ]}>
                 {children}
             </View>
         </View>
     );
 
     const ToggleItem = ({ label, description, value, onValueChange, isLast }) => (
-        <View className={`flex-row justify-between items-center px-4 py-4 ${!isLast ? 'border-b border-gray-100 dark:border-gray-700' : ''}`}>
-            <View className="flex-1 pr-4">
-                <Text className="text-gray-800 dark:text-gray-300 text-[15px] font-semibold">{label}</Text>
-                {description && <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">{description}</Text>}
+        <View style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingHorizontal: 16,
+            paddingVertical: 15,
+            borderBottomWidth: isLast ? 0 : 1,
+            borderBottomColor: borderColor,
+        }}>
+            <View style={{ flex: 1, paddingRight: 14 }}>
+                <Text style={{ color: isDarkTheme ? '#e2e8f0' : COLORS.onSurface, fontSize: 14.5, fontWeight: '700' }}>{label}</Text>
+                {description && <Text style={{ color: isDarkTheme ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginTop: 3 }}>{description}</Text>}
             </View>
             <Switch
-                trackColor={{ false: isDarkTheme ? "#374151" : "#E5E7EB", true: "#3B82F6" }}
-                thumbColor={"#ffffff"}
-                ios_backgroundColor={isDarkTheme ? "#374151" : "#E5E7EB"}
+                trackColor={{ false: isDarkTheme ? '#334155' : COLORS.surfaceContainerHigh, true: COLORS.primary }}
+                thumbColor="#ffffff"
+                ios_backgroundColor={isDarkTheme ? '#334155' : COLORS.surfaceContainerHigh}
                 onValueChange={onValueChange}
                 value={value}
             />
@@ -95,36 +116,68 @@ export default function AppSettings() {
         };
 
         return (
-            <TouchableOpacity onPress={handlePress} className={`flex-row justify-between items-center px-4 py-4 ${!isLast ? 'border-b border-gray-100 dark:border-gray-700' : ''}`}>
-                <Text className="text-gray-800 dark:text-gray-300 text-[15px] font-semibold">{label}</Text>
-                <View className="flex-row items-center bg-gray-50 dark:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-100 dark:border-gray-600">
-                    <Text className="text-blue-500 font-semibold text-sm mr-1">{value}</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-lg leading-4">›</Text>
+            <TouchableOpacity
+                onPress={handlePress}
+                style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingHorizontal: 16,
+                    paddingVertical: 15,
+                    borderBottomWidth: isLast ? 0 : 1,
+                    borderBottomColor: borderColor,
+                }}
+            >
+                <Text style={{ color: isDarkTheme ? '#e2e8f0' : COLORS.onSurface, fontSize: 14.5, fontWeight: '700' }}>{label}</Text>
+                <View style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: isDarkTheme ? 'rgba(30,64,175,0.25)' : COLORS.primaryFixed,
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    gap: 4,
+                }}>
+                    <Text style={{ color: isDarkTheme ? COLORS.primaryFixedDim : COLORS.primary, fontWeight: '800', fontSize: 13 }}>{value}</Text>
+                    <MaterialIcons name="chevron-right" size={16} color={isDarkTheme ? COLORS.primaryFixedDim : COLORS.primary} />
                 </View>
             </TouchableOpacity>
         );
     };
 
     const RadiusSelector = () => (
-        <View className="px-4 py-4 border-b border-gray-100 dark:border-gray-700">
-            <View className="flex-row justify-between items-center mb-3">
-                <Text className="text-gray-800 dark:text-gray-300 text-[15px] font-semibold">Search Radius</Text>
-                <Text className="text-blue-500 font-bold">{searchRadius} km</Text>
+        <View style={{ padding: 16 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <Text style={{ color: isDarkTheme ? '#e2e8f0' : COLORS.onSurface, fontSize: 14.5, fontWeight: '700' }}>Search Radius</Text>
+                <Text style={{ color: isDarkTheme ? COLORS.primaryFixedDim : COLORS.primary, fontWeight: '800', fontSize: 14 }}>{searchRadius} km</Text>
             </View>
-            <Text className="text-gray-400 dark:text-gray-500 text-xs mb-3">Maximum distance to look for dynamic route recommendations and nearby spots.</Text>
+            <Text style={{ color: isDarkTheme ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginBottom: 14, lineHeight: 17 }}>
+                Maximum distance to look for dynamic route recommendations and nearby spots.
+            </Text>
 
-            <View className="flex-row justify-between items-center">
-                {[5, 10, 20, 50].map((radius) => (
-                    <TouchableOpacity
-                        key={radius}
-                        onPress={() => setSearchRadius(radius)}
-                        className={`flex-1 mx-1 py-2 rounded-xl items-center border ${searchRadius === radius ? 'bg-blue-600 border-blue-600' : 'bg-gray-50 dark:bg-gray-700 border-gray-100 dark:border-gray-600'}`}
-                    >
-                        <Text className={`font-semibold text-sm ${searchRadius === radius ? 'text-white' : 'text-gray-500 dark:text-gray-400'}`}>
-                            {radius}km
-                        </Text>
-                    </TouchableOpacity>
-                ))}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                {[5, 10, 20, 50].map((radius) => {
+                    const active = searchRadius === radius;
+                    return (
+                        <TouchableOpacity
+                            key={radius}
+                            onPress={() => setSearchRadius(radius)}
+                            style={{
+                                flex: 1,
+                                paddingVertical: 10,
+                                borderRadius: 999,
+                                alignItems: 'center',
+                                borderWidth: 1,
+                                borderColor: active ? COLORS.primary : borderColor,
+                                backgroundColor: active ? COLORS.primary : (isDarkTheme ? '#0f172a' : COLORS.surfaceContainerLow),
+                            }}
+                        >
+                            <Text style={{ fontWeight: '800', fontSize: 13, color: active ? '#fff' : (isDarkTheme ? '#94a3b8' : COLORS.onSurfaceVariant) }}>
+                                {radius}km
+                            </Text>
+                        </TouchableOpacity>
+                    );
+                })}
             </View>
         </View>
     );
@@ -132,8 +185,8 @@ export default function AppSettings() {
     if (loading) {
         return (
             <SafeAreaProvider>
-                <SafeAreaView className="flex-1 bg-white dark:bg-gray-900 justify-center items-center">
-                    <ActivityIndicator size="large" color="#3B82F6" />
+                <SafeAreaView style={{ flex: 1, backgroundColor: isDarkTheme ? '#0f172a' : COLORS.surface, justifyContent: 'center', alignItems: 'center' }}>
+                    <ActivityIndicator size="large" color={COLORS.primary} />
                 </SafeAreaView>
             </SafeAreaProvider>
         );
@@ -141,22 +194,11 @@ export default function AppSettings() {
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView className="flex-1 bg-white dark:bg-gray-900" edges={['top', 'left', 'right']}>
-                {/* Header */}
-                <View className="flex-row items-center px-4 py-4 border-b border-gray-100 dark:border-gray-800">
-                    <TouchableOpacity onPress={() => navigation.goBack()} className="p-2 mr-2">
-                        <Text className="text-gray-500 dark:text-gray-400 text-xl font-medium">‹</Text>
-                    </TouchableOpacity>
-                    <Image
-                        source={settingsIcon}
-                        className="w-6 h-6 mr-3 opacity-80"
-                        style={isDarkTheme ? { tintColor: 'white' } : {}}
-                    />
-                    <Text className="text-gray-900 dark:text-white text-lg font-bold">App Settings</Text>
-                </View>
+            <SafeAreaView style={{ flex: 1, backgroundColor: isDarkTheme ? '#0f172a' : COLORS.surface }} edges={['top', 'left', 'right']}>
+                <ScenicBackground source={STITCH_IMAGES.highlandsTea} />
+                <ScreenHeader title="App Settings" subtitle="PREFERENCES & PRIVACY" mode="stack" />
 
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
                     <SettingsSection title="Dynamic Recommendations">
                         <RadiusSelector />
                     </SettingsSection>
@@ -188,8 +230,9 @@ export default function AppSettings() {
                         />
                     </SettingsSection>
 
-                    <Text className="text-center text-gray-400 dark:text-gray-600 text-xs mt-4">Version 1.0.0 (Build 204)</Text>
-
+                    <Text style={{ textAlign: 'center', color: isDarkTheme ? '#64748b' : COLORS.outline, fontSize: 12, marginTop: 12 }}>
+                        Voyage Ceylon · Version 1.0.0 (Build 204)
+                    </Text>
                 </ScrollView>
             </SafeAreaView>
         </SafeAreaProvider>

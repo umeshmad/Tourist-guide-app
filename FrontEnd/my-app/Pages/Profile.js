@@ -1,171 +1,342 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import '../global.css';
 import { View, Text, Image, TouchableOpacity, Alert, ScrollView } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
 import Women from '../assets/Women.jpg';
-import hart from '../assets/heart.png';
-import schedule from '../assets/schedule.png';
-import calander from '../assets/calendar.png';
-import star from '../assets/star.png';
-import bell from '../assets/bell.png';
-import shield from '../assets/shield.png';
-import settings from '../assets/settings.png';
-
-import support from '../assets/microphone.png';
-import pen from '../assets/pencil.png';
-import document from '../assets/google-docs.png';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useColorScheme } from 'nativewind';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect } from '@react-navigation/native';
 import { SAVED_PLACES_KEY } from './SavedPlaces';
+import ScreenHeader from '../components/ScreenHeader';
+import FloatingBottomNav from '../components/FloatingBottomNav';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 
 export default function Profile() {
-    const navigation = useNavigation();
-    const { colorScheme } = useColorScheme();
-    const isDark = colorScheme === 'dark';
-    const [savedCount, setSavedCount] = React.useState(0);
+  const navigation = useNavigation();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const [savedCount, setSavedCount] = useState(0);
+  const [userEmail, setUserEmail] = useState('umesh1234@gmail.com');
 
-    // Reload saved count every time Profile tab is focused
-    useFocusEffect(
-        React.useCallback(() => {
-            (async () => {
-                try {
-                    const data = await AsyncStorage.getItem(SAVED_PLACES_KEY);
-                    const list = data ? JSON.parse(data) : [];
-                    setSavedCount(list.length);
-                } catch (err) {}
-            })();
-        }, [])
-    );
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        try {
+          const data = await AsyncStorage.getItem(SAVED_PLACES_KEY);
+          const list = data ? JSON.parse(data) : [];
+          setSavedCount(list.length);
+          const email = await AsyncStorage.getItem('userEmail');
+          if (email) setUserEmail(email);
+        } catch (err) {}
+      })();
+    }, [])
+  );
 
-    const menuItem = (icon, label, iconBg, onPress) => (
-        <TouchableOpacity
-            onPress={onPress || (() => Alert.alert("Clicked"))}
-            className="flex-row items-center py-4 px-4 border-b border-gray-100 dark:border-gray-700"
+  const menuItem = (iconName, iconColor, iconBg, label, description, onPress, isLast = false) => (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.78}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196, 197, 213, 0.25)',
+      }}
+    >
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 12,
+          backgroundColor: iconBg,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <MaterialIcons name={iconName} size={20} color={iconColor} />
+      </View>
+      <View style={{ marginLeft: 12, flex: 1 }}>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: isDark ? '#F8FAFC' : COLORS.onSurface }}>
+          {label}
+        </Text>
+        {description ? (
+          <Text style={{ fontSize: 12, color: isDark ? '#94A3B8' : COLORS.onSurfaceVariant, marginTop: 2 }}>
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      <MaterialIcons name="chevron-right" size={20} color={COLORS.outline} />
+    </TouchableOpacity>
+  );
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView className="flex-1 bg-[#faf8ff] dark:bg-slate-950" edges={['top', 'right', 'left']}>
+        <ScenicBackground source={STITCH_IMAGES.highlandsTea} />
+
+        <ScreenHeader
+          title="Traveler Profile"
+          subtitle="Voyage Ceylon"
+          mode="tab"
+          rightAction={
+            <TouchableOpacity
+              onPress={() => navigation.navigate('AppSettings')}
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.8)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <MaterialIcons name="settings" size={20} color={isDark ? '#CBD5E1' : COLORS.onSurfaceVariant} />
+            </TouchableOpacity>
+          }
+        />
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 112, gap: 18 }}
         >
-            <View className={`h-10 w-10 rounded-xl ${iconBg} justify-center items-center`}>
-                <Image source={icon} className="h-6 w-6" />
+          {/* Profile Hero Card */}
+          <View
+            style={[
+              {
+                borderRadius: 24,
+                backgroundColor: isDark ? 'rgba(30,41,59,0.88)' : 'rgba(255,255,255,0.88)',
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.85)',
+                padding: 20,
+                alignItems: 'center',
+              },
+              SHADOWS.card,
+            ]}
+          >
+            <View style={{ position: 'relative', marginBottom: 12 }}>
+              <View
+                style={[
+                  {
+                    width: 96,
+                    height: 96,
+                    borderRadius: 48,
+                    padding: 3,
+                    backgroundColor: COLORS.primaryContainer,
+                  },
+                  SHADOWS.floating,
+                ]}
+              >
+                <Image source={Women} style={{ width: '100%', height: '100%', borderRadius: 48 }} />
+              </View>
+              <View
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  right: 2,
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  backgroundColor: COLORS.primaryContainer,
+                  borderWidth: 2,
+                  borderColor: '#ffffff',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <MaterialIcons name="verified" size={15} color="#ffffff" />
+              </View>
             </View>
-            <Text className="text-gray-800 dark:text-gray-200 text-base font-semibold ml-3 flex-1">{label}</Text>
-            <Text className="text-gray-300 dark:text-gray-600 text-xl">›</Text>
-        </TouchableOpacity>
-    );
 
-    return (
-        <SafeAreaProvider>
-            <SafeAreaView className="bg-white dark:bg-gray-900 flex-1" edges={['top', 'right', 'left']}>
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+            <View className="flex-row items-center gap-1.5">
+              <Text style={{ fontSize: 20, fontWeight: '800', color: isDark ? '#F8FAFC' : COLORS.onSurface }}>
+                Sarah Jhon
+              </Text>
+              <MaterialIcons name="workspace-premium" size={19} color={COLORS.secondaryContainer} />
+            </View>
+            <Text style={{ fontSize: 12, color: isDark ? '#94A3B8' : COLORS.onSurfaceVariant, marginTop: 3 }}>
+              {userEmail}
+            </Text>
 
-                    {/* Profile Header */}
-                    <View className="px-4 pt-6 pb-4">
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5" style={{ elevation: isDark ? 0 : 2 }}>
-                            <View className="flex-row items-center">
-                                <View className="relative">
-                                    <Image source={Women} className="w-20 h-20 rounded-full" />
-                                    <View className="absolute bottom-0 right-0 bg-blue-500 w-6 h-6 rounded-full justify-center items-center border-2 border-white dark:border-gray-800">
-                                        <Image source={pen} className="w-3 h-3" style={{ tintColor: 'white' }}></Image>
-                                    </View>
-                                </View>
-                                <View className="ml-4 flex-1">
-                                    <Text className="text-gray-900 dark:text-white text-xl font-bold">Jhon Jhone</Text>
-                                    <Text className="text-gray-500 dark:text-gray-400 text-sm mt-0.5">sarahJhon.Jhone@gmail.com</Text>
-                                    <View className="flex-row items-center mt-1.5">
-                                        <View className="bg-blue-50 dark:bg-blue-900/30 rounded-full px-2.5 py-0.5 border border-blue-100 dark:border-blue-800">
-                                            <Text className="text-blue-600 dark:text-blue-400 text-xs font-semibold">Travel Lover</Text>
-                                        </View>
-                                    </View>
-                                </View>
-                            </View>
-                            <TouchableOpacity
-                                className="items-center bg-blue-600 rounded-2xl py-3 mt-4"
-                                onPress={() => navigation.navigate("EditProfile")}
-                            >
-                                <Text className="text-white text-base font-bold">Edit Profile</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
+            <View
+              style={{
+                marginTop: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 14,
+                paddingVertical: 5,
+                borderRadius: 9999,
+                backgroundColor: isDark ? 'rgba(30,64,175,0.22)' : 'rgba(30,64,175,0.08)',
+                borderWidth: 1,
+                borderColor: 'rgba(30,64,175,0.2)',
+              }}
+            >
+              <Text style={{ color: '#F59E0B', fontSize: 12, fontWeight: '700' }}>✦</Text>
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.8,
+                  color: isDark ? COLORS.primaryFixedDim : COLORS.primaryContainer,
+                }}
+              >
+                Elite Travel Explorer · Tier III
+              </Text>
+            </View>
 
-                    {/* Stats Row */}
-                    <View className="px-4 pb-4">
-                        <View className="flex-row">
-                            {[
-                                { icon: hart, count: String(savedCount), label: 'Saved Places', bg: 'bg-red-100', route: 'SavedPlaces' },
-                                { icon: schedule, count: '4', label: 'Trip Plans', bg: 'bg-blue-100', route: 'Tour Planing' },
-                                { icon: star, count: '12', label: 'Reviews', bg: 'bg-yellow-100', route: null },
-                            ].map((item, i) => (
-                                <TouchableOpacity
-                                    key={i}
-                                    onPress={() => item.route ? navigation.navigate(item.route) : null}
-                                    activeOpacity={item.route ? 0.8 : 1}
-                                    className="flex-1 mx-1.5 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 py-4 items-center"
-                                    style={{ elevation: isDark ? 0 : 2 }}
-                                >
-                                    <View className={`h-12 w-12 rounded-full ${item.bg} justify-center items-center`}>
-                                        <Image source={item.icon} className="h-7 w-7" />
-                                    </View>
-                                    <Text className="text-gray-900 dark:text-white text-2xl font-bold mt-2">{item.count}</Text>
-                                    <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">{item.label}</Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                    </View>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('EditProfile')}
+              activeOpacity={0.88}
+              style={[
+                {
+                  marginTop: 16,
+                  height: 46,
+                  width: '100%',
+                  borderRadius: 14,
+                  backgroundColor: COLORS.primaryContainer,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                },
+                SHADOWS.subtle,
+              ]}
+            >
+              <MaterialIcons name="tune" size={18} color="#ffffff" />
+              <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: '700' }}>Edit Profile</Text>
+            </TouchableOpacity>
+          </View>
 
-                    {/* Account Settings */}
-                    <View className="px-4 pb-4">
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden" style={{ elevation: isDark ? 0 : 2 }}>
-                            <View className="px-4 pt-4 pb-2">
-                                <Text className="text-gray-900 dark:text-white text-lg font-bold">Account Settings</Text>
-                            </View>
-                            {menuItem(settings, 'App Settings', 'bg-gray-100 dark:bg-gray-700', () => navigation.navigate("AppSettings"))}
-                        </View>
-                    </View>
+          {/* Travel Milestones 3-Col Row */}
+          <View>
+            <View className="flex-row items-center justify-between px-1 mb-2.5">
+              <Text style={{ fontSize: 15, fontWeight: '700', color: isDark ? '#F8FAFC' : COLORS.onSurface }}>
+                Travel Milestones
+              </Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? COLORS.primaryFixedDim : COLORS.primaryContainer }}>
+                2026 Season
+              </Text>
+            </View>
 
-                    {/* Help & Support */}
-                    <View className="px-4 pb-4">
-                        <View className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden" style={{ elevation: isDark ? 0 : 2 }}>
-                            <View className="px-4 pt-4 pb-2">
-                                <Text className="text-gray-900 dark:text-white text-lg font-bold">Help & Support</Text>
-                            </View>
-                            {menuItem(support, 'Contact Support', 'bg-purple-100 dark:bg-purple-900/40', () => navigation.navigate("ContactSupport"))}
-                            {menuItem(document, 'Terms & Privacy', 'bg-green-100 dark:bg-green-900/40', () => navigation.navigate("TermsPrivacy"))}
-                        </View>
-                    </View>
+            <View className="flex-row gap-2.5">
+              {[
+                { icon: 'favorite', color: '#F43F5E', bg: '#FFF1F2', count: String(savedCount), label: 'Saved Places', route: 'SavedPlaces' },
+                { icon: 'calendar-month', color: COLORS.primaryContainer, bg: '#EFF6FF', count: '4', label: 'Trip Plans', route: 'Tour Planing' },
+                { icon: 'star', color: '#F59E0B', bg: '#FFFBEB', count: '12', label: 'Reviews', route: null },
+              ].map((item, i) => (
+                <TouchableOpacity
+                  key={i}
+                  onPress={() => item.route && navigation.navigate(item.route)}
+                  activeOpacity={item.route ? 0.8 : 1}
+                  style={[
+                    {
+                      flex: 1,
+                      borderRadius: 18,
+                      backgroundColor: isDark ? 'rgba(30,41,59,0.88)' : 'rgba(255,255,255,0.88)',
+                      borderWidth: 1,
+                      borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.85)',
+                      padding: 12,
+                      alignItems: 'center',
+                    },
+                    SHADOWS.subtle,
+                  ]}
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      backgroundColor: item.bg,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: 6,
+                    }}
+                  >
+                    <MaterialIcons name={item.icon} size={19} color={item.color} />
+                  </View>
+                  <Text style={{ fontSize: 20, fontWeight: '800', color: isDark ? '#F8FAFC' : COLORS.onSurface }}>
+                    {item.count}
+                  </Text>
+                  <Text style={{ fontSize: 10, fontWeight: '600', color: isDark ? '#94A3B8' : COLORS.onSurfaceVariant, marginTop: 2 }}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
 
-                    {/* Logout */}
-                    <View className="px-4 pb-6">
-                        <TouchableOpacity
-                            onPress={() => navigation.navigate("Login")}
-                            className="bg-red-500 dark:bg-red-600 rounded-2xl py-4 items-center"
-                            style={{ elevation: isDark ? 0 : 2 }}
-                        >
-                            <Text className="text-white text-base font-bold">Log Out</Text>
-                        </TouchableOpacity>
-                    </View>
+          {/* Account & Travel Preferences */}
+          <View>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: isDark ? '#F8FAFC' : COLORS.onSurface, marginBottom: 8, paddingHorizontal: 4 }}>
+              Account & Travel Preferences
+            </Text>
+            <View
+              style={[
+                {
+                  borderRadius: 20,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(30,41,59,0.88)' : 'rgba(255,255,255,0.88)',
+                  borderWidth: 1,
+                  borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.85)',
+                },
+                SHADOWS.card,
+              ]}
+            >
+              {menuItem('tune', COLORS.primaryContainer, COLORS.primaryFixed, 'App Settings & Theme', 'Dark mode, currency & preferences', () => navigation.navigate('AppSettings'))}
+              {menuItem('bookmark', '#E11D48', '#FFE4E6', 'Offline Saved Guides', 'Your bookmarked places and guides', () => navigation.navigate('SavedPlaces'))}
+              {menuItem('notifications', COLORS.secondary, COLORS.secondaryFixed, 'Travel Notifications', 'Train schedules and weather alerts', () => Alert.alert('Travel notifications', 'Weather and travel alerts appear on your Home screen.'), true)}
+            </View>
+          </View>
 
-                </ScrollView>
+          {/* Support & Safety */}
+          <View>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: isDark ? '#F8FAFC' : COLORS.onSurface, marginBottom: 8, paddingHorizontal: 4 }}>
+              Support & Safety
+            </Text>
+            <View
+              style={[
+                {
+                  borderRadius: 20,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(30,41,59,0.88)' : 'rgba(255,255,255,0.88)',
+                  borderWidth: 1,
+                  borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.85)',
+                },
+                SHADOWS.card,
+              ]}
+            >
+              {menuItem('support-agent', COLORS.tertiaryContainer, COLORS.tertiaryFixed, '24/7 Ceylon Concierge', 'Chat with local travel support', () => navigation.navigate('ContactSupport'))}
+              {menuItem('local-police', COLORS.error, COLORS.errorContainer, 'Tourist Police & SOS Hotline', '24/7 Tourist Police Hotline · 1912', () => Alert.alert('Tourist Police', 'Call 1912 for Sri Lanka tourist police support.'))}
+              {menuItem('description', COLORS.onSurfaceVariant, COLORS.surfaceContainer, 'Terms & Privacy', 'Review your privacy and terms', () => navigation.navigate('TermsPrivacy'), true)}
+            </View>
+          </View>
 
-                {/* Bottom Navigation */}
-                <View className="absolute bottom-0 w-full bg-white dark:bg-gray-900 pt-3 pb-5 px-8 flex-row justify-between items-center border-t border-gray-100 dark:border-gray-800" style={{ elevation: isDark ? 0 : 10 }}>
-                    <TouchableOpacity className="items-center" onPress={() => navigation.navigate("Home")}>
-                        <View className="w-1.5 h-1.5 rounded-full mb-1" />
-                        <Text className="text-[13px] font-medium text-gray-400 dark:text-gray-500">Home</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity className="items-center" onPress={() => navigation.navigate("Explore")}>
-                        <View className="w-1.5 h-1.5 rounded-full mb-1" />
-                        <Text className="text-[13px] font-medium text-gray-400 dark:text-gray-500">Explore</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity className="items-center" onPress={() => navigation.navigate("Tour Planing")}>
-                        <View className="w-1.5 h-1.5 rounded-full mb-1" />
-                        <Text className="text-[13px] font-medium text-gray-400 dark:text-gray-500">Schedule</Text>
-                    </TouchableOpacity>
-                    <View className="items-center">
-                        <View className="w-1.5 h-1.5 bg-blue-500 rounded-full mb-1" />
-                        <Text className="text-[13px] font-bold text-blue-500">Profile</Text>
-                    </View>
-                </View>
+          {/* Log Out */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Login')}
+            activeOpacity={0.85}
+            style={{
+              backgroundColor: COLORS.errorContainer,
+              borderRadius: 16,
+              paddingVertical: 15,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+            }}
+          >
+            <MaterialIcons name="logout" size={19} color={COLORS.error} />
+            <Text style={{ color: COLORS.error, fontSize: 15, fontWeight: '700' }}>Log Out</Text>
+          </TouchableOpacity>
+        </ScrollView>
 
-            </SafeAreaView>
-        </SafeAreaProvider>
-    );
+        <FloatingBottomNav activeTab="Profile" />
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
 }

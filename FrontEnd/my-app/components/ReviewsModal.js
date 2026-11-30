@@ -12,7 +12,7 @@ import {
   Linking
 } from 'react-native';
 import { useColorScheme } from 'nativewind';
-import BASE_URL from '../config';
+import BASE_URL from '../../../BackEnd/config.js';
 import starIcon from '../assets/star.png';
 import { notifyRatingUpdated } from '../utils/reviewUtils';
 
@@ -143,7 +143,7 @@ export default function ReviewsModal({
       transparent={true}
       onRequestClose={onClose}
     >
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(19,27,46,0.58)', justifyContent: 'flex-end' }}>
         {/* Tapping outside the sheet closes the modal */}
         <TouchableOpacity
           style={{ flex: 1 }}
@@ -153,10 +153,10 @@ export default function ReviewsModal({
 
         <View
           style={{
-            backgroundColor: isDark ? '#111827' : '#FFFFFF',
+            backgroundColor: isDark ? '#191f2f' : 'rgba(250,248,255,0.98)',
             borderTopLeftRadius: 30,
             borderTopRightRadius: 30,
-            maxHeight: '80%',
+            maxHeight: '95%',
             width: '100%',
             overflow: 'hidden',
             paddingTop: 6,
@@ -169,7 +169,7 @@ export default function ReviewsModal({
         >
           {/* Visual Drag Handle */}
           <View style={{ alignItems: 'center', paddingTop: 6, paddingBottom: 6 }}>
-            <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: isDark ? '#374151' : '#CBD5E1' }} />
+            <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: isDark ? '#59627a' : '#C4C5D5' }} />
           </View>
 
           {/* Header with LARGE, FULLY VISIBLE, UNCLIPPED Close Button */}
@@ -179,7 +179,7 @@ export default function ReviewsModal({
               paddingTop: 6,
               paddingBottom: 14,
               borderBottomWidth: 1,
-              borderBottomColor: isDark ? '#1F2937' : '#F1F5F9',
+              borderBottomColor: isDark ? '#30384d' : '#E2E7FF',
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -188,7 +188,7 @@ export default function ReviewsModal({
             <View style={{ flex: 1, marginRight: 12 }}>
               <Text
                 style={{
-                  color: isDark ? '#FFFFFF' : '#0F172A',
+                  color: isDark ? '#FFFFFF' : '#131B2E',
                   fontWeight: '800',
                   fontSize: 18,
                   lineHeight: 24,
@@ -197,9 +197,12 @@ export default function ReviewsModal({
               >
                 {targetName || 'Place Reviews'}
               </Text>
+              <Text className="mt-1 text-[9px] font-bold uppercase tracking-wider text-primary-container">
+                Google Verified Heritage
+              </Text>
               <Text
                 style={{
-                  color: isDark ? '#9CA3AF' : '#64748B',
+                  color: isDark ? '#AAB3C7' : '#444653',
                   fontSize: 12,
                   marginTop: 2,
                   fontWeight: '500',
@@ -245,7 +248,7 @@ export default function ReviewsModal({
             {/* Loading Indicator */}
             {loading && (
               <View className="py-12 items-center justify-center">
-                <ActivityIndicator size="large" color="#f97316" />
+                <ActivityIndicator size="large" color="#1E40AF" />
                 <Text className="text-gray-500 dark:text-gray-400 text-xs mt-3">Loading verified reviews…</Text>
               </View>
             )}
@@ -267,13 +270,13 @@ export default function ReviewsModal({
               <>
                 {/* Rating Summary Card */}
                 <View
-                  className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-4 mb-4 border border-gray-100 dark:border-gray-700"
+                  className="bg-white/85 dark:bg-gray-800 rounded-3xl p-5 mb-4 border border-white/70 dark:border-gray-700"
                   style={{ elevation: isDark ? 0 : 2 }}
                 >
                   <View className="flex-row items-center">
                     {/* Big Score Box */}
                     <View className="items-center pr-5 border-r border-gray-200 dark:border-gray-700">
-                      <Text className="text-4xl font-extrabold text-gray-900 dark:text-white">
+                      <Text className="text-4xl font-extrabold text-on-surface dark:text-white">
                         {avgRating}
                       </Text>
                       <View className="flex-row my-1">
@@ -322,10 +325,10 @@ export default function ReviewsModal({
                 {/* Add Review Accordion Button */}
                 <TouchableOpacity
                   onPress={() => setShowAddReview(!showAddReview)}
-                  className="bg-orange-500 rounded-2xl py-3 px-4 mb-4 flex-row items-center justify-between"
+                  className="bg-secondary-container rounded-2xl py-3.5 px-4 mb-4 flex-row items-center justify-between"
                   activeOpacity={0.8}
                 >
-                  <Text className="text-white font-bold text-xs">
+                  <Text className="text-on-secondary-container font-bold text-sm">
                     {showAddReview ? '✕ Cancel Writing' : '✍️ Write a Review'}
                   </Text>
                   <Text className="text-white text-xs">{showAddReview ? '▲' : '▼'}</Text>
@@ -333,7 +336,7 @@ export default function ReviewsModal({
 
                 {/* Add Review Form */}
                 {showAddReview && (
-                  <View className="bg-orange-50 dark:bg-gray-800 rounded-2xl p-4 mb-4 border border-orange-200 dark:border-orange-900">
+                  <View                   className="bg-secondary-fixed/40 dark:bg-gray-800 rounded-2xl p-4 mb-4 border border-secondary-fixed dark:border-gray-700">
                     <Text className="text-gray-900 dark:text-white font-bold text-xs mb-2">
                       Your Rating:
                     </Text>
@@ -379,7 +382,7 @@ export default function ReviewsModal({
                     <TouchableOpacity
                       onPress={handleAddReview}
                       disabled={submitting}
-                      className="bg-orange-500 rounded-xl py-2.5 items-center justify-center"
+                      className="bg-primary-container rounded-xl py-3 items-center justify-center"
                       activeOpacity={0.8}
                     >
                       {submitting ? (
@@ -397,7 +400,7 @@ export default function ReviewsModal({
                     Recent Reviews ({reviewsList.length})
                   </Text>
                   <View className="bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full">
-                    <Text className="text-blue-600 dark:text-blue-400 text-[10px] font-semibold">
+                    <Text className="text-primary-container text-[10px] font-semibold">
                       Google Verified
                     </Text>
                   </View>
@@ -418,7 +421,7 @@ export default function ReviewsModal({
                     return (
                       <View
                         key={rev._id || idx}
-                        className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl p-4 mb-3"
+                        className="bg-white/90 dark:bg-gray-800 border border-white/80 dark:border-gray-700 rounded-2xl p-4 mb-3"
                         style={{ elevation: isDark ? 0 : 2 }}
                       >
                         {/* Author row */}

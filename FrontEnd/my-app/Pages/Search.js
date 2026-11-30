@@ -1,23 +1,19 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Image, Text, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import '../global.css';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import { useColorScheme } from 'nativewind';
-import logo from '../assets/search.png';
-import Sleep from '../assets/sleep.png';
-import Locationping from '../assets/location-pin.png';
-import Resturant from '../assets/dinner.png';
-import Camara from '../assets/wireless.png';
-import Star from '../assets/star.png';
-import rest from '../assets/rest.png';
-import sparkle from '../assets/sparkle.png';
-import BASE_URL from '../config';
+import { MaterialIcons } from '@expo/vector-icons';
+import BASE_URL from '../../../BackEnd/config.js';
 import { isLocationEnable } from './locationPref';
 import { getSearchRadius } from './searchRadius';
 import { getUserEmail, logBehaviour } from '../utils/prefUtils';
 import ImageWithFallback from '../components/ImageWithFallback';
+import ScreenHeader from '../components/ScreenHeader';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 
 export default function Search() {
     const navigation = useNavigation();
@@ -145,7 +141,6 @@ export default function Search() {
         };
     }, [loadRecommendations]);
 
-    // Unified search: passes email for preference-ranked results
     const fetchSearchResults = async (query) => {
         try {
             if (!query) {
@@ -267,7 +262,6 @@ export default function Search() {
         }
     };
 
-    // Navigate and log the tap as a behaviour event
     const handleAttractionTap = (place) => {
         setSearchFocused(false);
         logBehaviour(userEmail, place, 'attraction', travelAreaRef.current);
@@ -290,19 +284,41 @@ export default function Search() {
         searchResults.restaurants?.length > 0;
     const showNearbySuggestions = searchFocused && !search.trim();
 
+    const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
+    const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+
     return (
         <SafeAreaProvider>
-            <SafeAreaView className="bg-white dark:bg-gray-900 flex-1" edges={['top', 'left', 'right']}>
+            <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? '#0f172a' : COLORS.surface }} edges={['top', 'left', 'right']}>
+                <ScenicBackground source={STITCH_IMAGES.tropicalCoastline} />
+                <ScreenHeader title="Discover" subtitle="SEARCH SRI LANKA" mode="stack" />
 
                 {/* Header and Search */}
-                <View className="px-5 pt-5 pb-3">
-                    <Text className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Discover</Text>
-                    <View className="flex-row items-center bg-gray-100 dark:bg-gray-800 rounded-2xl py-3 px-4">
-                        <Image source={logo} className="w-5 h-5 opacity-50" style={isDark ? { tintColor: 'white' } : {}} />
+                <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 }}>
+                    <Text style={{ fontSize: 22, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>
+                        Discover Paradise
+                    </Text>
+                    <Text style={{ marginTop: 2, marginBottom: 12, fontSize: 13, color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant }}>
+                        Find your next Sri Lankan escape
+                    </Text>
+                    <View style={[
+                        {
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor,
+                            backgroundColor: cardBg,
+                            paddingHorizontal: 16,
+                            paddingVertical: 11,
+                        },
+                        !isDark && SHADOWS.subtle,
+                    ]}>
+                        <MaterialIcons name="search" size={20} color={isDark ? '#94a3b8' : COLORS.outline} />
                         <TextInput
-                            placeholder="Search places, activities..."
-                            placeholderTextColor="#9CA3AF"
-                            className="pl-3 text-[15px] flex-1 text-gray-700 dark:text-gray-300"
+                            placeholder="Search places, hotels, foods..."
+                            placeholderTextColor={isDark ? '#94a3b8' : COLORS.outline}
+                            style={{ paddingLeft: 10, fontSize: 14, flex: 1, color: isDark ? '#fff' : COLORS.onSurface }}
                             value={search}
                             onFocus={() => {
                                 setSearchFocused(true);
@@ -313,41 +329,60 @@ export default function Search() {
                                 fetchSearchResults(text);
                             }}
                         />
+                        {search.length > 0 && (
+                            <TouchableOpacity onPress={() => { setsearch(''); fetchSearchResults(''); }}>
+                                <MaterialIcons name="close" size={18} color={isDark ? '#94a3b8' : COLORS.outline} />
+                            </TouchableOpacity>
+                        )}
                     </View>
                 </View>
 
-                {/* ── Search Results Dropdown ── */}
+                {/* Search Results Dropdown */}
                 {(hasResults || showNearbySuggestions) && (
                     <ScrollView
-                        className="px-2 mt-1 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 mx-5 absolute top-36 z-50 w-[87%]"
-                        style={{ maxHeight: 300, elevation: isDark ? 0 : 8 }}
+                        style={[
+                            {
+                                position: 'absolute',
+                                top: 186,
+                                left: 16,
+                                right: 16,
+                                zIndex: 50,
+                                maxHeight: 310,
+                                backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                                borderRadius: 20,
+                                borderWidth: 1,
+                                borderColor,
+                                paddingHorizontal: 10,
+                            },
+                            SHADOWS.floating,
+                        ]}
                         keyboardShouldPersistTaps="handled"
                     >
                         {showNearbySuggestions && !hasResults && (
-                            <View className="px-3 pt-3 pb-2">
-                                <Text className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase mb-2">
+                            <View style={{ paddingHorizontal: 8, paddingTop: 12, paddingBottom: 8 }}>
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.primary, textTransform: 'uppercase', marginBottom: 8 }}>
                                     {usingCurrentLocation
                                         ? `Near ${suggestionLocation || 'your location'}`
                                         : userEmail ? 'Suggested for you' : 'Nearby suggestions'}
                                 </Text>
                                 {usingCurrentLocation && suggestions[0]?.outsideRadius && (
-                                    <Text className="text-gray-500 dark:text-gray-400 text-xs mb-1">
+                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginBottom: 6 }}>
                                         No attractions in range; showing the closest places outside {suggestionRadius} km.
                                     </Text>
                                 )}
                                 {suggestionsLoading ? (
-                                    <Text className="text-gray-500 dark:text-gray-400 text-sm py-2">Finding places near you...</Text>
+                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 8 }}>Finding places near you...</Text>
                                 ) : suggestions.length > 0 ? (
                                     suggestions.slice(0, 5).map((place, index) => (
                                         <TouchableOpacity
                                             key={`nearby-${place._id || index}`}
                                             onPress={() => handleAttractionTap(place)}
-                                            className="border-b border-gray-100 dark:border-gray-700 py-2.5"
+                                            style={{ borderBottomWidth: 1, borderBottomColor: borderColor, paddingVertical: 10 }}
                                         >
-                                            <Text className="text-gray-800 dark:text-gray-200 text-sm font-semibold">
+                                            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14, fontWeight: '700' }}>
                                                 {place.attraction_name}
                                             </Text>
-                                            <Text className="text-gray-400 text-xs mt-0.5">
+                                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 12, marginTop: 2 }}>
                                                 {place.city}
                                                 {place.distanceKm != null
                                                     ? ` · ${place.distanceKm} km away${place.outsideRadius ? ` · outside ${suggestionRadius} km` : ''}`
@@ -356,37 +391,36 @@ export default function Search() {
                                         </TouchableOpacity>
                                     ))
                                 ) : suggestionError ? (
-                                    <Text className="text-gray-500 dark:text-gray-400 text-sm py-2">{suggestionError}</Text>
+                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 8 }}>{suggestionError}</Text>
                                 ) : usingCurrentLocation ? (
-                                    <Text className="text-gray-500 dark:text-gray-400 text-sm py-2">
+                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 8 }}>
                                         No attractions found within {suggestionRadius} km of {suggestionLocation || 'your location'}.
                                     </Text>
                                 ) : (
-                                    <Text className="text-gray-500 dark:text-gray-400 text-sm py-2">
+                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 8 }}>
                                         {locationNotice || 'Enable location access to see places near you.'}
                                     </Text>
                                 )}
                             </View>
                         )}
 
-                        {/* Attractions */}
                         {searchResults.attractions?.length > 0 && (
-                            <View className="px-3 pt-2">
-                                <Text className="text-xs font-bold text-rose-500 uppercase mb-1">Places</Text>
+                            <View style={{ paddingHorizontal: 8, paddingTop: 10 }}>
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.secondary, textTransform: 'uppercase', marginBottom: 4 }}>Places</Text>
                                 {searchResults.attractions.map((place, index) => (
                                     <TouchableOpacity
                                         key={`a-${index}`}
                                         onPress={() => handleAttractionTap(place)}
-                                        className="border-b border-gray-100 dark:border-gray-700 py-2.5 flex-row items-center justify-between"
+                                        style={{ borderBottomWidth: 1, borderBottomColor: borderColor, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
                                     >
-                                        <View className="flex-1">
-                                            <Text className="text-gray-800 dark:text-gray-200 text-base font-medium">{place.attraction_name}</Text>
-                                            <Text className="text-gray-400 text-xs">{place.city}</Text>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14, fontWeight: '700' }}>{place.attraction_name}</Text>
+                                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 12 }}>{place.city}</Text>
                                         </View>
                                         {place.preferenceMatch && (
-                                            <View className="bg-blue-50 dark:bg-blue-900/40 px-2 py-0.5 rounded-full ml-2 flex-row items-center">
-                                                <Image source={sparkle} className="w-2.5 h-2.5 mr-1" style={{ tintColor: '#2563eb' }} />
-                                                <Text className="text-blue-600 dark:text-blue-400 text-[10px] font-bold">For you</Text>
+                                            <View style={{ backgroundColor: COLORS.primaryFixed, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                                                <MaterialIcons name="auto-awesome" size={11} color={COLORS.primary} />
+                                                <Text style={{ color: COLORS.primary, fontSize: 10, fontWeight: '800' }}>For you</Text>
                                             </View>
                                         )}
                                     </TouchableOpacity>
@@ -394,24 +428,23 @@ export default function Search() {
                             </View>
                         )}
 
-                        {/* Hotels */}
                         {searchResults.hotels?.length > 0 && (
-                            <View className="px-3 pt-2">
-                                <Text className="text-xs font-bold text-blue-500 uppercase mb-1">Hotels</Text>
+                            <View style={{ paddingHorizontal: 8, paddingTop: 10 }}>
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.primary, textTransform: 'uppercase', marginBottom: 4 }}>Hotels</Text>
                                 {searchResults.hotels.map((hotel, index) => (
                                     <TouchableOpacity
                                         key={`h-${index}`}
                                         onPress={() => handleHotelTap(hotel)}
-                                        className="border-b border-gray-100 dark:border-gray-700 py-2.5 flex-row items-center justify-between"
+                                        style={{ borderBottomWidth: 1, borderBottomColor: borderColor, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
                                     >
-                                        <View className="flex-1">
-                                            <Text className="text-gray-800 dark:text-gray-200 text-base font-medium">{hotel.hotel_name}</Text>
-                                            <Text className="text-gray-400 text-xs">{hotel.nearest_cities}</Text>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14, fontWeight: '700' }}>{hotel.hotel_name}</Text>
+                                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 12 }}>{hotel.nearest_cities}</Text>
                                         </View>
                                         {hotel.preferenceMatch && (
-                                            <View className="bg-blue-50 dark:bg-blue-900/40 px-2 py-0.5 rounded-full ml-2 flex-row items-center">
-                                                <Image source={sparkle} className="w-2.5 h-2.5 mr-1" style={{ tintColor: '#2563eb' }} />
-                                                <Text className="text-blue-600 dark:text-blue-400 text-[10px] font-bold">For you</Text>
+                                            <View style={{ backgroundColor: COLORS.primaryFixed, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                                                <MaterialIcons name="auto-awesome" size={11} color={COLORS.primary} />
+                                                <Text style={{ color: COLORS.primary, fontSize: 10, fontWeight: '800' }}>For you</Text>
                                             </View>
                                         )}
                                     </TouchableOpacity>
@@ -419,24 +452,23 @@ export default function Search() {
                             </View>
                         )}
 
-                        {/* Restaurants */}
                         {searchResults.restaurants?.length > 0 && (
-                            <View className="px-3 pt-2 pb-2">
-                                <Text className="text-xs font-bold text-emerald-500 uppercase mb-1">Food</Text>
+                            <View style={{ paddingHorizontal: 8, paddingTop: 10, paddingBottom: 10 }}>
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.tertiary, textTransform: 'uppercase', marginBottom: 4 }}>Food</Text>
                                 {searchResults.restaurants.map((r, index) => (
                                     <TouchableOpacity
                                         key={`r-${index}`}
                                         onPress={() => handleRestaurantTap(r)}
-                                        className="border-b border-gray-100 dark:border-gray-700 py-2.5 flex-row items-center justify-between"
+                                        style={{ borderBottomWidth: 1, borderBottomColor: borderColor, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
                                     >
-                                        <View className="flex-1">
-                                            <Text className="text-gray-800 dark:text-gray-200 text-base font-medium">{r.restaurant_name}</Text>
-                                            <Text className="text-gray-400 text-xs">{r.cuisine_type} · {r.city}</Text>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14, fontWeight: '700' }}>{r.restaurant_name}</Text>
+                                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 12 }}>{r.cuisine_type} · {r.city}</Text>
                                         </View>
                                         {r.preferenceMatch && (
-                                            <View className="bg-emerald-50 dark:bg-emerald-900/40 px-2 py-0.5 rounded-full ml-2 flex-row items-center">
-                                                <Image source={sparkle} className="w-2.5 h-2.5 mr-1" style={{ tintColor: '#059669' }} />
-                                                <Text className="text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">For you</Text>
+                                            <View style={{ backgroundColor: COLORS.tertiaryFixed, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                                                <MaterialIcons name="auto-awesome" size={11} color={COLORS.tertiary} />
+                                                <Text style={{ color: COLORS.tertiary, fontSize: 10, fontWeight: '800' }}>For you</Text>
                                             </View>
                                         )}
                                     </TouchableOpacity>
@@ -447,61 +479,104 @@ export default function Search() {
                 )}
 
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-
                     {/* Category Buttons */}
-                    <View className="flex-row px-5 pt-2 pb-3">
-                        <TouchableOpacity className="flex-1 mr-2" onPress={() => navigation.navigate("Hotels", { dayID })}>
-                            <View className="bg-blue-50 dark:bg-blue-900/30 h-16 rounded-2xl justify-center items-center flex-row border border-blue-100 dark:border-blue-800">
-                                <Image source={Sleep} className="h-7 w-7" />
-                                <Text className="text-blue-600 dark:text-blue-400 text-sm font-bold pl-2">Hotels</Text>
+                    <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, gap: 10 }}>
+                        <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate("Hotels", { dayID })}>
+                            <View style={{
+                                backgroundColor: isDark ? 'rgba(30,64,175,0.28)' : COLORS.primaryFixed,
+                                height: 60,
+                                borderRadius: 18,
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                flexDirection: 'row',
+                                gap: 6,
+                            }}>
+                                <MaterialIcons name="hotel" size={22} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 13, fontWeight: '800' }}>Hotels</Text>
                             </View>
                         </TouchableOpacity>
 
-                        <TouchableOpacity className="flex-1 mx-1" onPress={() => navigation.navigate("Resturants", { dayID })}>
-                            <View className="bg-emerald-50 dark:bg-emerald-900/30 h-16 rounded-2xl justify-center items-center flex-row border border-emerald-100 dark:border-emerald-800">
-                                <Image source={rest} className="h-7 w-7" />
-                                <Text className="text-emerald-600 dark:text-emerald-400 text-sm font-bold pl-2">Foods</Text>
+                        <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate("Resturants", { dayID })}>
+                            <View style={{
+                                backgroundColor: isDark ? 'rgba(0,86,58,0.28)' : COLORS.tertiaryFixed,
+                                height: 60,
+                                borderRadius: 18,
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                flexDirection: 'row',
+                                gap: 6,
+                            }}>
+                                <MaterialIcons name="restaurant" size={22} color={isDark ? COLORS.tertiaryFixedDim : COLORS.tertiary} />
+                                <Text style={{ color: isDark ? COLORS.tertiaryFixedDim : COLORS.tertiary, fontSize: 13, fontWeight: '800' }}>Foods</Text>
                             </View>
                         </TouchableOpacity>
 
-                        <TouchableOpacity className="flex-1 ml-2" onPress={() => navigation.navigate("Attraction", { dayID })}>
-                            <View className="bg-rose-50 dark:bg-rose-900/30 h-16 rounded-2xl justify-center items-center flex-row border border-rose-100 dark:border-rose-800">
-                                <Image source={Locationping} className="h-6 w-6" />
-                                <Text className="text-rose-500 dark:text-rose-400 text-sm font-bold pl-2">Places</Text>
+                        <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate("Attraction", { dayID })}>
+                            <View style={{
+                                backgroundColor: isDark ? 'rgba(133,83,0,0.28)' : COLORS.secondaryFixed,
+                                height: 60,
+                                borderRadius: 18,
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                flexDirection: 'row',
+                                gap: 6,
+                            }}>
+                                <MaterialIcons name="place" size={22} color={isDark ? COLORS.secondaryFixedDim : COLORS.secondary} />
+                                <Text style={{ color: isDark ? COLORS.secondaryFixedDim : COLORS.onSecondaryFixed, fontSize: 13, fontWeight: '800' }}>Places</Text>
                             </View>
                         </TouchableOpacity>
                     </View>
 
                     {/* Popular Searches */}
-                    <View className="px-5 pt-4">
-                        <Text className="text-lg font-bold text-gray-900 dark:text-white">Popular Searches</Text>
+                    <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+                        <Text style={{ fontSize: 18, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>Popular Searches</Text>
                     </View>
 
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-3">
-                        <View className="flex-row px-5">
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }}>
+                        <View style={{ flexDirection: 'row', paddingHorizontal: 16 }}>
                             {popular.map((place, index) => (
                                 <TouchableOpacity
                                     key={index}
                                     onPress={() => handleAttractionTap(place)}
-                                    className="rounded-2xl overflow-hidden mr-3 relative w-44"
-                                    style={{ elevation: isDark ? 0 : 4 }}
+                                    style={[
+                                        {
+                                            borderRadius: 20,
+                                            overflow: 'hidden',
+                                            marginRight: 12,
+                                            width: 176,
+                                            height: 152,
+                                        },
+                                        !isDark && SHADOWS.card,
+                                    ]}
                                 >
                                     <ImageWithFallback
                                         source={{ uri: place.image_url }}
-                                        style={{ width: '100%', height: 144 }}
+                                        style={{ width: '100%', height: 152 }}
                                         resizeMode="cover"
                                     />
                                     {(place.preferenceMatch || (place.preferenceScore != null && place.preferenceScore > 0)) && (
-                                        <View className="absolute top-2.5 left-2.5 bg-rose-500 px-2.5 py-1 rounded-full z-10 shadow-md flex-row items-center">
-                                            <Image source={sparkle} className="w-3 h-3 mr-1" style={{ tintColor: 'white' }} />
-                                            <Text className="text-white text-[10px] font-bold">Suggested for you</Text>
+                                        <View style={{
+                                            position: 'absolute',
+                                            top: 10,
+                                            left: 10,
+                                            backgroundColor: COLORS.secondaryContainer,
+                                            paddingHorizontal: 8,
+                                            paddingVertical: 4,
+                                            borderRadius: 999,
+                                            zIndex: 10,
+                                            flexDirection: 'row',
+                                            alignItems: 'center',
+                                            gap: 3,
+                                        }}>
+                                            <MaterialIcons name="auto-awesome" size={11} color={COLORS.onSecondaryFixed} />
+                                            <Text style={{ color: COLORS.onSecondaryFixed, fontSize: 10, fontWeight: '800' }}>Suggested</Text>
                                         </View>
                                     )}
-                                    <View className="absolute bg-black/40 top-0 left-0 right-0 bottom-0 justify-end p-3 rounded-2xl">
-                                        <Text className="text-white font-bold text-sm" numberOfLines={1}>
+                                    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(19,27,46,0.42)', justifyContent: 'flex-end', padding: 12 }}>
+                                        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }} numberOfLines={1}>
                                             {place.attraction_name}
                                         </Text>
-                                        <Text className="text-white/70 text-xs mt-1">{place.city}</Text>
+                                        <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 2 }}>{place.city}</Text>
                                     </View>
                                 </TouchableOpacity>
                             ))}
@@ -509,135 +584,137 @@ export default function Search() {
                     </ScrollView>
 
                     {/* Explore Quickly */}
-                    <View className="px-5 pt-6">
-                        <Text className="text-lg font-bold text-gray-900 dark:text-white mb-3">Explore Quickly</Text>
+                    <View style={{ paddingHorizontal: 16, paddingTop: 22 }}>
+                        <Text style={{ fontSize: 18, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface, marginBottom: 12 }}>
+                            Explore Quickly
+                        </Text>
                     </View>
 
-                    <View className="px-5">
-                        <View className="flex-row flex-wrap justify-between">
-                            <TouchableOpacity onPress={fetchHotelsNearMe} className="w-[48%] mb-3">
-                                <View className="h-14 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl flex-row items-center px-3"
-                                    style={{ elevation: isDark ? 0 : 2 }}>
-                                    <View className="bg-blue-50 dark:bg-blue-900/30 rounded-xl w-10 h-10 justify-center items-center">
-                                        <Image source={Sleep} className="h-5 w-5" />
+                    <View style={{ paddingHorizontal: 16 }}>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                            {[
+                                { label: 'Hotels near me', icon: 'hotel', color: COLORS.primary, bg: COLORS.primaryFixed, onPress: fetchHotelsNearMe },
+                                { label: 'Attractions near me', icon: 'explore', color: COLORS.tertiary, bg: COLORS.tertiaryFixed, onPress: fetchAttractionsNearMe },
+                                { label: 'Restaurants near me', icon: 'restaurant', color: COLORS.secondary, bg: COLORS.secondaryFixed, onPress: fetchResturantsNearMe },
+                                { label: 'Photography spots', icon: 'photo-camera', color: COLORS.primaryContainer, bg: COLORS.surfaceContainerHigh, onPress: () => navigation.navigate("PhotoSpots", { dayID }) },
+                            ].map((item, idx) => (
+                                <TouchableOpacity key={idx} onPress={item.onPress} style={{ width: '48.5%', marginBottom: 10 }}>
+                                    <View style={[
+                                        {
+                                            height: 60,
+                                            backgroundColor: cardBg,
+                                            borderWidth: 1,
+                                            borderColor,
+                                            borderRadius: 18,
+                                            flexDirection: 'row',
+                                            alignItems: 'center',
+                                            paddingHorizontal: 12,
+                                        },
+                                        !isDark && SHADOWS.subtle,
+                                    ]}>
+                                        <View style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : item.bg, borderRadius: 12, width: 38, height: 38, justifyContent: 'center', alignItems: 'center' }}>
+                                            <MaterialIcons name={item.icon} size={20} color={isDark ? '#e2e8f0' : item.color} />
+                                        </View>
+                                        <Text style={{ color: isDark ? '#e2e8f0' : COLORS.onSurface, fontSize: 13, paddingLeft: 10, fontWeight: '700', flex: 1 }} numberOfLines={2}>
+                                            {item.label}
+                                        </Text>
                                     </View>
-                                    <Text className="text-gray-800 dark:text-gray-200 text-[15px] pl-3 font-medium flex-1">Hotels near me</Text>
-                                </View>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity onPress={fetchAttractionsNearMe} className="w-[48%] mb-3">
-                                <View className="h-14 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl flex-row items-center px-3"
-                                    style={{ elevation: isDark ? 0 : 2 }}>
-                                    <View className="bg-emerald-50 dark:bg-emerald-900/30 rounded-xl w-10 h-10 justify-center items-center">
-                                        <Image source={Locationping} className="h-5 w-5" />
-                                    </View>
-                                    <Text className="text-gray-800 dark:text-gray-200 text-[15px] pl-3 font-medium flex-1">Attractions near me</Text>
-                                </View>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity onPress={fetchResturantsNearMe} className="w-[48%] mb-3">
-                                <View className="h-14 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl flex-row items-center px-3"
-                                    style={{ elevation: isDark ? 0 : 2 }}>
-                                    <View className="bg-orange-50 dark:bg-orange-900/30 rounded-xl w-10 h-10 justify-center items-center">
-                                        <Image source={Resturant} className="h-5 w-5" />
-                                    </View>
-                                    <Text className="text-gray-800 dark:text-gray-200 text-[15px] pl-3 font-medium flex-1">Restaurants near me</Text>
-                                </View>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity onPress={() => navigation.navigate("PhotoSpots", { dayID })} className="w-[48%] mb-3">
-                                <View className="h-14 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl flex-row items-center px-3"
-                                    style={{ elevation: isDark ? 0 : 2 }}>
-                                    <View className="bg-violet-50 dark:bg-violet-900/30 rounded-xl w-10 h-10 justify-center items-center">
-                                        <Image source={Camara} className="h-5 w-5" />
-                                    </View>
-                                    <Text className="text-gray-800 dark:text-gray-200 text-[15px] pl-3 font-medium flex-1">Photography spots</Text>
-                                </View>
-                            </TouchableOpacity>
+                                </TouchableOpacity>
+                            ))}
                         </View>
                     </View>
 
-                    {/* ── Location-aware suggestions ── */}
-                    <View className="px-5 pt-5">
-                        <View className="flex-row items-center mb-3">
-                            <Text className="text-lg font-bold text-gray-900 dark:text-white flex-1">
+                    {/* Location-aware suggestions */}
+                    <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                            <Text style={{ fontSize: 18, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface, flex: 1 }}>
                                 {usingCurrentLocation
                                     ? `Near ${suggestionLocation || 'your location'}`
                                     : userEmail ? 'Suggested for you' : 'Nearby recommendations'}
                             </Text>
                             {usingCurrentLocation && (
-                                <View className="bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 rounded-full flex-row items-center">
-                                    <Image source={sparkle} className="w-2.5 h-2.5 mr-1" style={{ tintColor: '#2563eb' }} />
-                                    <Text className="text-blue-600 dark:text-blue-400 text-[10px] font-bold">
-                                        {`${suggestionRadius} km radius${userEmail ? ' · recent activity' : ''}`}
+                                <View style={{ backgroundColor: isDark ? 'rgba(30,64,175,0.3)' : COLORS.primaryFixed, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                    <MaterialIcons name="my-location" size={12} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                    <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 10, fontWeight: '800' }}>
+                                        {`${suggestionRadius} km radius${userEmail ? ' · active' : ''}`}
                                     </Text>
                                 </View>
                             )}
                         </View>
                     </View>
 
-                    <View className="px-5">
+                    <View style={{ paddingHorizontal: 16 }}>
                         {suggestionsLoading ? (
-                            <Text className="text-gray-500 dark:text-gray-400 text-sm py-3">
+                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 12 }}>
                                 {usingCurrentLocation ? 'Finding places near you...' : 'Loading suggestions...'}
                             </Text>
                         ) : suggestionError ? (
-                            <Text className="text-gray-500 dark:text-gray-400 text-sm py-3">{suggestionError}</Text>
+                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 12 }}>{suggestionError}</Text>
                         ) : suggestions.length > 0 ? (
                             <>
                             {suggestions[0]?.outsideRadius && (
-                                <Text className="text-gray-500 dark:text-gray-400 text-sm mb-3">
+                                <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12.5, marginBottom: 10 }}>
                                     No attractions within {suggestionRadius} km. Showing the closest places instead.
                                 </Text>
                             )}
                             {suggestions.map((place, index) => (
                                 <TouchableOpacity
                                     key={place._id || index}
-                                    className="mb-3"
-                                    activeOpacity={0.8}
+                                    style={{ marginBottom: 12 }}
+                                    activeOpacity={0.85}
                                     onPress={() => handleAttractionTap(place)}
                                 >
-                                    <View className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl flex-row p-3 items-center"
-                                        style={{ elevation: isDark ? 0 : 3 }}>
-                                        <View className="relative">
+                                    <View style={[
+                                        {
+                                            width: '100%',
+                                            backgroundColor: cardBg,
+                                            borderWidth: 1,
+                                            borderColor,
+                                            borderRadius: 20,
+                                            flexDirection: 'row',
+                                            padding: 12,
+                                            alignItems: 'center',
+                                        },
+                                        !isDark && SHADOWS.card,
+                                    ]}>
+                                        <View style={{ position: 'relative' }}>
                                             {place.image_url ? (
                                                 <ImageWithFallback
                                                     source={{ uri: place.image_url }}
-                                                    style={{ width: 64, height: 64, borderRadius: 12 }}
+                                                    style={{ width: 64, height: 64, borderRadius: 14 }}
                                                     resizeMode="cover"
                                                 />
                                             ) : (
-                                                <View className="h-16 w-16 rounded-xl bg-gray-100 dark:bg-gray-700 justify-center items-center">
-                                                    <Image source={Locationping} className="h-7 w-7 opacity-40" />
+                                                <View style={{ height: 64, width: 64, borderRadius: 14, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer, justifyContent: 'center', alignItems: 'center' }}>
+                                                    <MaterialIcons name="place" size={26} color={isDark ? '#64748b' : COLORS.outline} />
                                                 </View>
                                             )}
                                             {(place.preferenceMatch || (place.preferenceScore != null && place.preferenceScore > 0)) && (
-                                                <View className="absolute top-1 left-1 bg-rose-500 px-1.5 py-0.5 rounded-full z-10 shadow-sm flex-row items-center">
-                                                    <Image source={sparkle} className="w-2 h-2 mr-0.5" style={{ tintColor: 'white' }} />
-                                                    <Text className="text-white text-[8px] font-bold">Suggested</Text>
+                                                <View style={{ position: 'absolute', top: 4, left: 4, backgroundColor: COLORS.secondaryContainer, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                                                    <MaterialIcons name="auto-awesome" size={9} color={COLORS.onSecondaryFixed} />
                                                 </View>
                                             )}
                                         </View>
-                                        <View className="flex-1 pl-3 justify-center">
-                                            <Text className="text-gray-900 dark:text-white font-bold text-base" numberOfLines={1}>
+                                        <View style={{ flex: 1, paddingLeft: 12, justifyContent: 'center' }}>
+                                            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 15 }} numberOfLines={1}>
                                                 {place.attraction_name}
                                             </Text>
-                                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">
+                                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginTop: 3 }}>
                                                 {place.category} · {place.city}
                                                 {place.distanceKm != null
                                                     ? ` · ${place.distanceKm} km away${place.outsideRadius ? ` · outside radius` : ''}`
                                                     : ''}
                                             </Text>
                                             {place.preferenceMatch && (
-                                                <View className="flex-row items-center mt-1">
-                                                    <Image source={sparkle} className="w-2.5 h-2.5 mr-1" style={{ tintColor: '#f43f5e' }} />
-                                                    <Text className="text-rose-500 dark:text-rose-400 text-[10px] font-bold">Suggested for you</Text>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 }}>
+                                                    <MaterialIcons name="auto-awesome" size={12} color={COLORS.secondary} />
+                                                    <Text style={{ color: COLORS.secondary, fontSize: 11, fontWeight: '700' }}>Suggested for you</Text>
                                                 </View>
                                             )}
                                         </View>
-                                        <View className="items-center bg-amber-50 dark:bg-amber-900/30 px-2.5 py-1.5 rounded-xl">
-                                            <Image source={Star} className="h-3.5 w-3.5 mb-0.5" />
-                                            <Text className="text-amber-600 dark:text-amber-400 font-bold text-xs">
+                                        <View style={{ alignItems: 'center', backgroundColor: isDark ? 'rgba(133,83,0,0.28)' : COLORS.secondaryFixed, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}>
+                                            <MaterialIcons name="star" size={14} color="#F59E0B" />
+                                            <Text style={{ color: isDark ? COLORS.secondaryFixedDim : COLORS.onSecondaryFixed, fontWeight: '800', fontSize: 12, marginTop: 1 }}>
                                                 {place.rating || 'N/A'}
                                             </Text>
                                         </View>
@@ -646,18 +723,16 @@ export default function Search() {
                             ))}
                             </>
                         ) : usingCurrentLocation ? (
-                            <Text className="text-gray-500 dark:text-gray-400 text-sm py-3">
+                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 12 }}>
                                 No attractions found within {suggestionRadius} km of {suggestionLocation || 'your location'}. Increase the search radius in Settings to see more nearby places.
                             </Text>
                         ) : (
-                            <Text className="text-gray-500 dark:text-gray-400 text-sm py-3">
+                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 12 }}>
                                 {locationNotice || 'Enable location access to see places near you.'}
                             </Text>
                         )}
                     </View>
-
                 </ScrollView>
-
             </SafeAreaView>
         </SafeAreaProvider>
     );

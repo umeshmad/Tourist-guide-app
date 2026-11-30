@@ -33,8 +33,56 @@ const upload = multer({
 // Image upload endpoint
 app.post("/upload/image", upload.single("image"), (req, res) => {
   if (!req.file) return res.status(400).json({ error: "No file uploaded" });
-  const imageUrl = `http://localhost:3000/uploads/${req.file.filename}`;
+  const imageUrl = `${req.protocol}://${req.get("host")}/uploads/${req.file.filename}`;
   res.json({ success: true, url: imageUrl });
+});
+
+app.get("/image-proxy", async (req, res) => {
+  if (typeof req.query.url !== "string") {
+    return res.status(400).json({ error: "A Cloudinary image URL is required" });
+  }
+
+  let imageUrl;
+  try {
+    imageUrl = new URL(req.query.url);
+  } catch (err) {
+    return res.status(400).json({ error: "Invalid image URL" });
+  }
+
+  if (imageUrl.protocol !== "https:" ||
+      imageUrl.hostname !== "res.cloudinary.com" ||
+      imageUrl.port ||
+      imageUrl.username ||
+      imageUrl.password ||
+      !/^\/[^/]+\/image\/upload\//.test(imageUrl.pathname)) {
+    return res.status(400).json({ error: "Only Cloudinary image URLs are allowed" });
+  }
+
+  try {
+    const imageResponse = await fetch(imageUrl.toString(), { redirect: "error" });
+    const contentType = imageResponse.headers.get("content-type") || "";
+    const contentLength = Number(imageResponse.headers.get("content-length"));
+    const maxImageBytes = 8 * 1024 * 1024;
+
+    if (!imageResponse.ok || !contentType.startsWith("image/")) {
+      return res.status(502).json({ error: "Unable to load Cloudinary image" });
+    }
+    if (Number.isFinite(contentLength) && contentLength > maxImageBytes) {
+      return res.status(413).json({ error: "Image is too large" });
+    }
+
+    const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
+    if (imageBuffer.length > maxImageBytes) {
+      return res.status(413).json({ error: "Image is too large" });
+    }
+
+    res.set("Content-Type", contentType);
+    res.set("Cache-Control", "public, max-age=86400");
+    return res.send(imageBuffer);
+  } catch (err) {
+    console.error("Cloudinary image proxy failed:", err);
+    return res.status(502).json({ error: "Unable to load Cloudinary image" });
+  }
 });
 const dns = require("dns");
 const { features } = require("process");
@@ -43,6 +91,7 @@ const {
   getdistancekm,
   filterAttractionsByLocation,
   getNearestAttractions,
+  filterByRoadDistance,
 } = require("./locationRecommendations");
 const {
   TRAVEL_HISTORY_RETENTION_MS,
@@ -95,6 +144,67 @@ async function geocodeCity(cityName) {
   const { latitude, longitude, name } = data.results[0];
   return { latitude, longitude, name };
 }
+
+const HOTEL_ATTRACTION_RADIUS_KM = 10;
+
+async function assignNearbyAttractions(hotels) {
+  const hotelsWithCoordinates = hotels.filter(hotel =>
+    Number.isFinite(parseFloat(hotel.latitude)) &&
+    Number.isFinite(parseFloat(hotel.longitude))
+  );
+  if (hotelsWithCoordinates.length === 0) return hotels;
+
+  const allAttractions = await db.collection("Attraction_places").find({}).toArray();
+
+  const updates = await Promise.all(hotelsWithCoordinates.map(async (hotel) => {
+    const latitude  = parseFloat(hotel.latitude);
+    const longitude = parseFloat(hotel.longitude);
+    const origin    = { latitude, longitude };
+
+    // Step 1: Haversine pre-filter at 3× radius — fast bounding-box cut
+    const candidates = filterAttractionsByLocation(
+      allAttractions, latitude, longitude, HOTEL_ATTRACTION_RADIUS_KM * 3
+    );
+
+    // Step 2: Road-distance filter via OSRM /table (single batch HTTP call)
+    let nearest = candidates.length > 0
+      ? await filterByRoadDistance(origin, candidates, HOTEL_ATTRACTION_RADIUS_KM)
+      : [];
+
+    // Step 3: Haversine fallback if OSRM returned nothing
+    if (nearest.length === 0) {
+      nearest = filterAttractionsByLocation(
+        allAttractions, latitude, longitude, HOTEL_ATTRACTION_RADIUS_KM
+      ).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 5);
+    }
+
+    // Already sorted by durationMin inside filterByRoadDistance
+    const nearbyAttractions = nearest
+      .map(place => place.attraction_name)
+      .filter(Boolean)
+      .join(';');
+
+    if (hotel._id && nearbyAttractions !== String(hotel.nearby_attractions || '')) {
+      await db.collection("Hotels").updateOne(
+        { _id: hotel._id },
+        { $set: { nearby_attractions: nearbyAttractions } }
+      );
+    }
+    return { ...hotel, nearby_attractions: nearbyAttractions };
+  }));
+
+  const updatesById = new Map(
+    updates
+      .filter(hotel => hotel._id)
+      .map(hotel => [String(hotel._id), hotel])
+  );
+  return hotels.map(hotel =>
+    hotel._id && updatesById.has(String(hotel._id))
+      ? updatesById.get(String(hotel._id))
+      : hotel
+  );
+}
+
 async function getRouteGeometry(startPoint, endPoint) {
   const url = `https://router.project-osrm.org/route/v1/driving/${startPoint.longitude},${startPoint.latitude};${endPoint.longitude},${endPoint.latitude}?overview=full&geometries=geojson`;
   const res = await fetch(url);
@@ -102,6 +212,196 @@ async function getRouteGeometry(startPoint, endPoint) {
   if (!data.routes || data.routes.length === 0) return null;
   return data.routes[0].geometry;
 }
+
+// ── POST /route/plan ──────────────────────────────────────────────────────────
+// Multi-stop route planner.
+// Body: { stops: [{name, latitude, longitude},...], bufferKm?: number }
+// Returns full route geometry, per-leg stats, and attractions/hotels/restaurants
+// that lie within bufferKm of the route path.
+app.post("/route/plan", async (req, res) => {
+  try {
+    const { stops, bufferKm = 10 } = req.body;
+
+    if (!Array.isArray(stops) || stops.length < 2) {
+      return res.status(400).json({ error: "At least 2 stops are required." });
+    }
+
+    // Resolve coordinates for each stop (use provided coords or geocode/DB lookup by name)
+    const resolvedStops = await Promise.all(stops.map(async (stop) => {
+      const lat = parseFloat(stop.latitude);
+      const lon = parseFloat(stop.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        return { ...stop, latitude: lat, longitude: lon };
+      }
+      const name = String(stop.name || '').trim();
+      if (!name) return null;
+      const geo = await geocodeCity(name);
+      if (geo) {
+        return { ...stop, name: stop.name || geo.name, latitude: geo.latitude, longitude: geo.longitude };
+      }
+      const regex = { $regex: name, $options: 'i' };
+      const dbPlace = await db.collection("Attraction_places").findOne({ attraction_name: regex })
+        || await db.collection("Hotels").findOne({ hotel_name: regex })
+        || await db.collection("Resturants").findOne({ restaurant_name: regex });
+      if (dbPlace && Number.isFinite(parseFloat(dbPlace.latitude)) && Number.isFinite(parseFloat(dbPlace.longitude))) {
+        return { ...stop, latitude: parseFloat(dbPlace.latitude), longitude: parseFloat(dbPlace.longitude) };
+      }
+      return null;
+    }));
+
+    const missingIdx = resolvedStops.findIndex(s => !s);
+    if (missingIdx !== -1) {
+      return res.status(400).json({ error: `Could not locate stop "${stops[missingIdx]?.name || ''}".` });
+    }
+
+    // ── 1. Build OSRM route through all stops ──────────────────────────────
+    const coordStr = resolvedStops
+      .map(s => `${s.longitude},${s.latitude}`)
+      .join(';');
+    const osrmUrl =
+      `https://router.project-osrm.org/route/v1/driving/${coordStr}` +
+      `?overview=full&geometries=geojson&steps=false&annotations=false`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    let osrmData;
+    try {
+      const osrmRes = await fetch(osrmUrl, { signal: controller.signal });
+      osrmData = await osrmRes.json();
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!osrmData.routes || osrmData.routes.length === 0) {
+      return res.status(502).json({ error: "Could not compute a route between the given stops." });
+    }
+
+    const route       = osrmData.routes[0];
+    const geometry    = route.geometry;           // GeoJSON LineString
+    const legs        = route.legs.map(leg => ({
+      distanceKm:  Number((leg.distance / 1000).toFixed(1)),
+      durationMin: Math.round(leg.duration / 60),
+    }));
+    const totalDistanceKm  = Number((route.distance / 1000).toFixed(1));
+    const totalDurationMin = Math.round(route.duration / 60);
+
+    // ── 2. Buffer the route line using Turf ───────────────────────────────
+    const routeLine      = turf.lineString(geometry.coordinates);
+    const routeBuffer    = turf.buffer(routeLine, bufferKm, { units: 'kilometers' });
+
+    // Helper: check if a DB place (with latitude/longitude) falls inside buffer
+    const isAlongRoute = (place) => {
+      const lat = parseFloat(place.latitude);
+      const lon = parseFloat(place.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+      const pt = turf.point([lon, lat]);
+      if (!turf.booleanPointInPolygon(pt, routeBuffer)) return false;
+      // Attach distance-from-route-line for sorting
+      const snapped = turf.nearestPointOnLine(routeLine, pt, { units: 'kilometers' });
+      place._distFromRoute = Number(snapped.properties.dist.toFixed(2));
+      // Also attach how far along the route (0-1) for ordering
+      place._routeProgress = snapped.properties.location ?? null;
+      return true;
+    };
+
+    // ── 3. Query all place collections in parallel ────────────────────────
+    const [allAttractions, allHotels, allRestaurants] = await Promise.all([
+      db.collection("Attraction_places").find({}).toArray(),
+      db.collection("Hotels").find({}).toArray(),
+      db.collection("Resturants").find({}).toArray(),
+    ]);
+
+    // Filter and sort by route progress (position along path) then by distance from route
+    const sortAlongRoute = (places) =>
+      places
+        .filter(isAlongRoute)
+        .sort((a, b) => {
+          if (a._routeProgress != null && b._routeProgress != null)
+            return a._routeProgress - b._routeProgress;
+          return a._distFromRoute - b._distFromRoute;
+        })
+        .map(({ _distFromRoute, _routeProgress, ...rest }) => ({
+          ...rest,
+          distFromRouteKm: _distFromRoute,
+        }));
+
+    const attractionsAlong  = sortAlongRoute(allAttractions);
+    const hotelsAlong       = sortAlongRoute(allHotels);
+    const restaurantsAlong  = sortAlongRoute(allRestaurants);
+
+    // ── 4. Enrich stops with cumulative distance/time ─────────────────────
+    let cumDistKm  = 0;
+    let cumDurMin  = 0;
+    const enrichedStops = resolvedStops.map((stop, i) => {
+      if (i === 0) return { ...stop, cumDistanceKm: 0, cumDurationMin: 0 };
+      cumDistKm  += legs[i - 1].distanceKm;
+      cumDurMin  += legs[i - 1].durationMin;
+      return {
+        ...stop,
+        legDistanceKm:  legs[i - 1].distanceKm,
+        legDurationMin: legs[i - 1].durationMin,
+        cumDistanceKm:  Number(cumDistKm.toFixed(1)),
+        cumDurationMin: cumDurMin,
+      };
+    });
+
+    res.json({
+      route: {
+        geometry,
+        totalDistanceKm,
+        totalDurationMin,
+        legs,
+      },
+      stops: enrichedStops,
+      placesAlongRoute: {
+        attractions: attractionsAlong,
+        hotels:      hotelsAlong,
+        restaurants: restaurantsAlong,
+      },
+    });
+  } catch (err) {
+    console.error("[/route/plan]", err);
+    res.status(500).json({ error: "Route planning failed." });
+  }
+});
+
+// ── GET /route/search ─────────────────────────────────────────────────────────
+// Autocomplete search across attractions, hotels, and restaurants for stop input.
+// ?q=<query>
+app.get("/route/search", async (req, res) => {
+  try {
+    const q = req.query.q?.trim();
+    if (!q || q.length < 2) return res.json([]);
+
+    const regex = { $regex: q, $options: "i" };
+    const [attractions, hotels, restaurants] = await Promise.all([
+      db.collection("Attraction_places")
+        .find({ attraction_name: regex })
+        .project({ attraction_name: 1, city: 1, latitude: 1, longitude: 1 })
+        .limit(5).toArray(),
+      db.collection("Hotels")
+        .find({ hotel_name: regex })
+        .project({ hotel_name: 1, city: 1, latitude: 1, longitude: 1 })
+        .limit(3).toArray(),
+      db.collection("Resturants")
+        .find({ restaurant_name: regex })
+        .project({ restaurant_name: 1, city: 1, latitude: 1, longitude: 1 })
+        .limit(2).toArray(),
+    ]);
+
+    const results = [
+      ...attractions.map(p => ({ _id: p._id, name: p.attraction_name, city: p.city, latitude: p.latitude, longitude: p.longitude, type: 'attraction' })),
+      ...hotels.map(p     => ({ _id: p._id, name: p.hotel_name,       city: p.city, latitude: p.latitude, longitude: p.longitude, type: 'hotel' })),
+      ...restaurants.map(p=> ({ _id: p._id, name: p.restaurant_name,  city: p.city, latitude: p.latitude, longitude: p.longitude, type: 'restaurant' })),
+    ];
+
+    res.json(results);
+  } catch (err) {
+    console.error("[/route/search]", err);
+    res.status(500).json({ error: "Search failed." });
+  }
+});
+
 app.get("/search", async (req, res) => {
   try {
     const query = req.query.q?.trim();
@@ -139,9 +439,10 @@ app.get("/Hotels", async (req, res) => {
       .collection("Hotels")
       .find(filter)
       .toArray();
+    const assignedHotels = await assignNearbyAttractions(rawHotels);
 
     if (!email) {
-      return res.json(rawHotels);
+      return res.json(assignedHotels);
     }
 
     const since = new Date();
@@ -157,7 +458,7 @@ app.get("/Hotels", async (req, res) => {
     const { categoryWeights, regionWeights } = buildBehaviourMaps(logs);
     const locationSupportedCategories = getDynamicSupportedCategoriesForLocation(matchingAttractions);
 
-    const scoredHotels = rawHotels.map(h => {
+    const scoredHotels = assignedHotels.map(h => {
       const hotelRegion = classifyRegion({
         attraction_type: h.features || '',
         category: h.description || '',
@@ -204,29 +505,34 @@ app.get("/Attraction/nearby", async (req, res) => {
 app.get("/Hotels/nearby", async (req, res) => {
   try {
     //both 'latitude/longitude' AND 'lat/lon'
-    const lat = req.query.latitude || req.query.lat;
-    const lon = req.query.longitude || req.query.lon;
+    const lat    = req.query.latitude || req.query.lat;
+    const lon    = req.query.longitude || req.query.lon;
     const radius = req.query.radius || 10;
 
-    if (!lat || !lon) {
-      return res.json([]);
+    if (!lat || !lon) return res.json([]);
+
+    const userLat   = parseFloat(lat);
+    const userLon   = parseFloat(lon);
+    const maxRadius = parseFloat(radius);
+    const origin    = { latitude: userLat, longitude: userLon };
+
+    const allHotels = await db.collection("Hotels").find({}).toArray();
+
+    // Step 1: Haversine pre-filter at 3× radius
+    const candidates = filterAttractionsByLocation(allHotels, userLat, userLon, maxRadius * 3);
+
+    // Step 2: Road-distance filter via OSRM
+    let nearby = await filterByRoadDistance(origin, candidates, maxRadius);
+
+    // Step 3: Haversine fallback if OSRM returned nothing
+    if (!nearby.length) {
+      nearby = candidates
+        .filter(h => h.distanceKm <= maxRadius)
+        .sort((a, b) => a.distanceKm - b.distanceKm);
     }
 
-    const userLat = parseFloat(lat);
-    const userLon = parseFloat(lon);
-    const maxRadius = parseFloat(radius);
-
-    const allhotels = await db.collection("Hotels").find({}).toArray();
-
-    const nearby = allhotels
-      .map((hotel) => ({
-        ...hotel,
-        distanceKm: (getdistancekm(userLat, userLon, hotel.latitude, hotel.longitude).toFixed(2))
-      }))
-      .filter((hotel) => hotel.distanceKm <= maxRadius)
-      .sort((a, b) => a.distanceKm - b.distanceKm);
-
-    res.json(nearby);
+    const assignedNearby = await assignNearbyAttractions(nearby);
+    res.json(assignedNearby);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Something went wrong" });
@@ -236,27 +542,31 @@ app.get("/Hotels/nearby", async (req, res) => {
 app.get("/Resturants/nearby", async (req, res) => {
   try {
     //both 'latitude/longitude' AND 'lat/lon'
-    const lat = req.query.latitude || req.query.lat;
-    const lon = req.query.longitude || req.query.lon;
+    const lat    = req.query.latitude || req.query.lat;
+    const lon    = req.query.longitude || req.query.lon;
     const radius = req.query.radius || 10;
 
-    if (!lat || !lon) {
-      return res.json([]);
-    }
+    if (!lat || !lon) return res.json([]);
 
-    const userLat = parseFloat(lat);
-    const userLon = parseFloat(lon);
+    const userLat   = parseFloat(lat);
+    const userLon   = parseFloat(lon);
     const maxRadius = parseFloat(radius);
+    const origin    = { latitude: userLat, longitude: userLon };
 
-    const allresturant = await db.collection("Resturants").find({}).toArray();
+    const allResturants = await db.collection("Resturants").find({}).toArray();
 
-    const nearby = allresturant
-      .map((resturant) => ({
-        ...resturant,
-        distanceKm: (getdistancekm(userLat, userLon, resturant.latitude, resturant.longitude).toFixed(2))
-      }))
-      .filter((resturant) => resturant.distanceKm <= maxRadius)
-      .sort((a, b) => a.distanceKm - b.distanceKm);
+    // Step 1: Haversine pre-filter at 3× radius
+    const candidates = filterAttractionsByLocation(allResturants, userLat, userLon, maxRadius * 3);
+
+    // Step 2: Road-distance filter via OSRM
+    let nearby = await filterByRoadDistance(origin, candidates, maxRadius);
+
+    // Step 3: Haversine fallback
+    if (!nearby.length) {
+      nearby = candidates
+        .filter(r => r.distanceKm <= maxRadius)
+        .sort((a, b) => a.distanceKm - b.distanceKm);
+    }
 
     res.json(nearby);
   } catch (err) {
@@ -270,9 +580,7 @@ app.get("/Attractions/nearby", async (req, res) => {
     //both 'latitude/longitude' AND 'lat/lon'
     const lat = req.query.latitude ?? req.query.lat;
     const lon = req.query.longitude ?? req.query.lon;
-    if (lat === undefined || lon === undefined) {
-      return res.json([]);
-    }
+    if (lat === undefined || lon === undefined) return res.json([]);
 
     const userLat = parseFloat(lat);
     const userLon = parseFloat(lon);
@@ -286,11 +594,25 @@ app.get("/Attractions/nearby", async (req, res) => {
       ? Math.min(requestedRadius, 100)
       : 10;
 
+    const origin = { latitude: userLat, longitude: userLon };
     const allAttraction = await db.collection("Attraction_places").find({}).toArray();
 
-    let nearby = filterAttractionsByLocation(allAttraction, userLat, userLon, maxRadius);
+    // Step 1: Haversine pre-filter at 3× radius
+    const candidates = filterAttractionsByLocation(allAttraction, userLat, userLon, maxRadius * 3);
+
+    // Step 2: Road-distance filter via OSRM
+    let nearby = candidates.length > 0
+      ? await filterByRoadDistance(origin, candidates, maxRadius)
+      : [];
+
+    // Step 3: Fallback — strict Haversine within radius, or nearest if still empty
     if (nearby.length === 0) {
-      nearby = getNearestAttractions(allAttraction, userLat, userLon);
+      const haversineNearby = filterAttractionsByLocation(allAttraction, userLat, userLon, maxRadius);
+      nearby = haversineNearby.length > 0 && req.query.strict !== "true"
+        ? haversineNearby
+        : req.query.strict !== "true"
+          ? getNearestAttractions(allAttraction, userLat, userLon)
+          : [];
     }
 
     res.json(nearby);
@@ -306,6 +628,7 @@ app.get("/Attraction/Names", async (req, res) => {
     const query = req.query.names?.trim();
     const hotelLat = parseFloat(req.query.hotelLat);
     const hotelLon = parseFloat(req.query.hotelLon);
+    const requestedRadius = Number.parseFloat(req.query.radius);
     if (!query) return res.json([]);
 
     const names = query.split(",").map((n) => n.trim());
@@ -313,12 +636,23 @@ app.get("/Attraction/Names", async (req, res) => {
       .find({ attraction_name: { $in: names } })
       .toArray();
 
-    const result = attraction.map((places) => ({
-      ...places,
-      distanceKm: (hotelLat && hotelLon && places.latitude && places.longitude)
-        ? (getdistancekm(hotelLat, hotelLon, places.latitude, places.longitude).toFixed(2))
-        : null
-    }));
+    const hasHotelCoordinates = Number.isFinite(hotelLat) && Number.isFinite(hotelLon);
+    const result = attraction.map((place) => {
+      const latitude = parseFloat(place.latitude);
+      const longitude = parseFloat(place.longitude);
+      const hasPlaceCoordinates = Number.isFinite(latitude) && Number.isFinite(longitude);
+      const exactDistance = hasHotelCoordinates && hasPlaceCoordinates
+        ? getdistancekm(hotelLat, hotelLon, latitude, longitude)
+        : null;
+      return {
+        ...place,
+        distanceKm: exactDistance === null ? null : Number(exactDistance.toFixed(2)),
+        exactDistance,
+      };
+    }).filter(place =>
+      !Number.isFinite(requestedRadius) ||
+      (place.exactDistance !== null && place.exactDistance <= requestedRadius)
+    ).map(({ exactDistance, ...place }) => place);
     res.json(result)
   }
   catch (err) {
@@ -1094,7 +1428,7 @@ app.get("/recommendations/personal", async (req, res) => {
       locationAttractions.length > 0 || hasLocation ? locationAttractions : allAttractions
     );
 
-    // Restrict location-based recommendations before applying behavior scores.
+    // Restrict location-based beforebehavior scores.
     const candidates = hasLocation
       ? locationAttractions
       : targetCity && locationAttractions.length > 0
@@ -1133,18 +1467,42 @@ app.get("/recommendations/personal", async (req, res) => {
 
 app.get("/route/recommendations", async (req, res) => {
   try {
-    const { start, destination, limit = 20, buffer = 20 } = req.query;
-    if (!start || !destination) {
-      return res.status(400).json({ error: "start and destination are required" });
+    const { start, destination, stops: stopsParam, limit, buffer = 20 } = req.query;
+    const stopNames = stopsParam
+      ? String(stopsParam).split("|").map(s => s.trim()).filter(Boolean)
+      : [start, destination].map(s => (s ? String(s).trim() : "")).filter(Boolean);
+
+    if (stopNames.length < 2) {
+      return res.status(400).json({ error: "At least start and destination are required" });
     }
-    const [startPoint, endPoint] = await Promise.all([
-      geocodeCity(start),
-      geocodeCity(destination)
-    ])
-    if (!startPoint || !endPoint) {
-      return res.status(400).json({ error: "Could not locate one of the given places" });
+
+    const resolveStop = async (name) => {
+      const geo = await geocodeCity(name);
+      if (geo) return geo;
+      // Fallback: check Attraction_places / Hotels in MongoDB by name
+      const regex = { $regex: name, $options: "i" };
+      const place = await db.collection("Attraction_places").findOne({ attraction_name: regex })
+        || await db.collection("Hotels").findOne({ hotel_name: regex });
+      if (place && Number.isFinite(parseFloat(place.latitude)) && Number.isFinite(parseFloat(place.longitude))) {
+        return { latitude: parseFloat(place.latitude), longitude: parseFloat(place.longitude), name };
+      }
+      return null;
+    };
+
+    const resolvedStops = await Promise.all(stopNames.map(resolveStop));
+    if (resolvedStops.some(p => !p)) {
+      const missing = stopNames.filter((_, idx) => !resolvedStops[idx]).join(", ");
+      return res.status(400).json({ error: `Could not locate: ${missing}` });
     }
-    const routeGeometry = await getRouteGeometry(startPoint, endPoint);
+    const startPoint = resolvedStops[0];
+    const endPoint = resolvedStops[resolvedStops.length - 1];
+
+    const coordStr = resolvedStops.map(p => `${p.longitude},${p.latitude}`).join(";");
+    const osrmRes = await fetch(
+      `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`
+    );
+    const osrmData = await osrmRes.json();
+    const routeGeometry = osrmData?.routes?.[0]?.geometry || null;
     if (!routeGeometry) {
       return res.status(404).json({ error: "No route found between these locations" });
     }
@@ -1152,7 +1510,8 @@ app.get("/route/recommendations", async (req, res) => {
     const routeline = turf.lineString(routeGeometry.coordinates);
     const routeLengthKm = turf.length(routeline, { units: "kilometers" });
     const bufferKm = parseFloat(buffer);
-    const maxResults = parseInt(limit);
+    const parsedLimit = parseInt(limit, 10);
+    const maxResults = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : Infinity;
 
     // Fetch all attractions and filter by distance
     const allPlaces = await db.collection("Attraction_places").find({}).toArray();
@@ -1176,27 +1535,32 @@ app.get("/route/recommendations", async (req, res) => {
       })
       .sort((a, b) => a.distanceAlongRouteKm - b.distanceAlongRouteKm);
 
-    // One place from each city
-    const selectedIds = new Set();
-    const cityBest = [];
-
-    // Group by city, pick highest-rated 
-    const cityMap = {};
+    // Round-robin across all cities along the route so every stop's region is represented
+    const cityBuckets = new Map();
     for (const place of candidates) {
-      const city = (place.city || "Unknown").trim().toLowerCase();
-      if (!cityMap[city]) cityMap[city] = [];
-      cityMap[city].push(place);
+      const cityKey = (place.city || "Unknown").trim().toLowerCase();
+      if (!cityBuckets.has(cityKey)) cityBuckets.set(cityKey, []);
+      cityBuckets.get(cityKey).push(place);
     }
-    for (const city of Object.keys(cityMap)) {
-      const best = cityMap[city].sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0))[0];
-      cityBest.push(best);
-      selectedIds.add(String(best._id));
+    for (const list of cityBuckets.values()) {
+      list.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
     }
 
-    cityBest.sort((a, b) => a.distanceAlongRouteKm - b.distanceAlongRouteKm);
-
-    const extras = candidates.filter(p => !selectedIds.has(String(p._id)));
-    const merged = [...cityBest, ...extras].slice(0, maxResults);
+    const merged = [];
+    const bucketLists = Array.from(cityBuckets.values());
+    let round = 0;
+    while (merged.length < maxResults) {
+      let addedThisRound = false;
+      for (const list of bucketLists) {
+        if (round < list.length) {
+          merged.push(list[round]);
+          addedThisRound = true;
+          if (merged.length >= maxResults) break;
+        }
+      }
+      if (!addedThisRound) break;
+      round++;
+    }
 
     merged.sort((a, b) => a.distanceAlongRouteKm - b.distanceAlongRouteKm);
 
@@ -1214,7 +1578,7 @@ app.get("/route/recommendations", async (req, res) => {
   }
 })
 
-// --- Hotel Owner and Admin Portal Endpoints ---
+// --- Hotel Owner and Admin Portal
 
 app.post("/owner/register", async (req, res) => {
   try {
@@ -1250,8 +1614,27 @@ app.post("/owner/login", async (req, res) => {
 
 app.post("/owner/hotels", async (req, res) => {
   try {
-    const { ownerId, hotel_name, description, star_rating, price_per_night_usd, review_count, features, latitude, longitude, image_url, nearest_cities } = req.body;
+    const { ownerId, hotel_name, description, star_rating, price_per_night_usd, review_count, features, latitude, longitude, image_url, nearest_cities, nearby_attractions } = req.body;
     if (!ownerId || !hotel_name) return res.status(400).json({ error: "Missing fields" });
+
+    let attractionNames = Array.isArray(nearby_attractions)
+      ? nearby_attractions.join(";")
+      : (nearby_attractions || '').split(/[;,]/).map(name => name.trim()).filter(Boolean).join(";");
+
+    if (!attractionNames && latitude !== undefined && latitude !== null && latitude !== '' &&
+        longitude !== undefined && longitude !== null && longitude !== '') {
+      const hotelLatitude = parseFloat(latitude);
+      const hotelLongitude = parseFloat(longitude);
+      if (Number.isFinite(hotelLatitude) && Number.isFinite(hotelLongitude)) {
+        const allAttractions = await db.collection("Attraction_places").find({}).toArray();
+        const nearest = getNearestAttractions(allAttractions, hotelLatitude, hotelLongitude, 1);
+        if (nearest.length > 0) attractionNames = nearest[0].attraction_name;
+      }
+    }
+
+    if (!attractionNames) {
+      return res.status(400).json({ error: "At least one nearest attraction place is required" });
+    }
 
     await db.collection("Hotels").insertOne({
       ownerId: new ObjectId(ownerId),
@@ -1262,7 +1645,7 @@ app.post("/owner/hotels", async (req, res) => {
       features: features || '',
       latitude: latitude ? parseFloat(latitude) : null,
       longitude: longitude ? parseFloat(longitude) : null,
-      image_url, nearest_cities,
+      image_url, nearest_cities, nearby_attractions: attractionNames,
       isApproved: false, createdAt: new Date()
     });
     res.json({ success: true, message: "Hotel added. Pending admin approval." });
@@ -1279,6 +1662,16 @@ app.put("/owner/hotels/:id", async (req, res) => {
     updates.isApproved = false; // reset approval on update
     if (updates.latitude) updates.latitude = parseFloat(updates.latitude);
     if (updates.longitude) updates.longitude = parseFloat(updates.longitude);
+
+    if (updates.nearby_attractions !== undefined) {
+      const values = Array.isArray(updates.nearby_attractions)
+        ? updates.nearby_attractions
+        : String(updates.nearby_attractions).split(/[;,]/);
+      updates.nearby_attractions = values.map(name => String(name).trim()).filter(Boolean).join(';');
+    }
+    if (!updates.nearby_attractions) {
+      return res.status(400).json({ error: "At least one nearest attraction place is required" });
+    }
 
     await db.collection("Hotels").updateOne({ _id: new ObjectId(id) }, { $set: updates });
     res.json({ success: true, message: "Hotel updated. Pending admin approval." });
@@ -1329,7 +1722,7 @@ app.put("/admin/approve-hotel/:id", async (req, res) => {
 async function createServer() {
   await mongodbconnect();
   app.listen(3000, "0.0.0.0", () => {
-    console.log("Server is running on http://172.31.99.233:3000");
+    console.log("Server is running on port 3000 (0.0.0.0)");
   });
 }
 
@@ -2031,7 +2424,6 @@ app.get("/reviews/:targetName", async (req, res) => {
         }
       }
 
-      // If still no match in DB collections (e.g. recommended card), generate realistic Google Reviews directly
       if (!match) {
         const meta = await fetchGooglePlaceMeta(clean, '');
         const sampleReviews = await fetchGoogleReviews(clean, { targetType: 'Place' });

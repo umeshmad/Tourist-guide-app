@@ -18,6 +18,7 @@ import Hotel from './Pages/Hotels';
 import Attraction from './Pages/Attraction';
 import Resturants from './Pages/Resturants';
 import PhotoSpots from './Pages/PhotoSpots';
+import AttractionDetails from './Pages/AttractionDetails';
 import EditProfile from './Pages/EditProfile';
 import AppSettings from './Pages/AppSettings';
 
@@ -25,6 +26,7 @@ import ContactSupport from './Pages/ContactSupport';
 import TermsPrivacy from './Pages/TermsPrivacy';
 import SavedPlaces from './Pages/SavedPlaces';
 import ReviewsModalContainer from './components/ReviewsModalContainer';
+import RoutePlanner from './Pages/RoutePlanner';
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -63,21 +65,23 @@ export default function App() {
         <Stack.Screen name="Register" component={Register} options={{ headerShown: false }} />
         <Stack.Screen name="Preferences" component={Preferences} options={{ headerShown: false }} />
         <Stack.Screen name="Festivals" component={Festivals} options={{ headerShown: false }} />
-        <Stack.Screen name="Home" component={Home} />
-        <Stack.Screen name="Explore" component={Explore}/>
-        <Stack.Screen name="Tour Planing" component={Sheduler}/>
-        <Stack.Screen name="Profile" component={Profile}/>
-        <Stack.Screen name="Search" component={Search}/>
-        <Stack.Screen name="Hotels" component={Hotel}/>
-        <Stack.Screen name="Attraction"component={Attraction}/>
-        <Stack.Screen name="Resturants" component={Resturants}/>
-        <Stack.Screen name="PhotoSpots" component={PhotoSpots}/>
+        <Stack.Screen name="Home" component={Home} options={{ headerShown: false }} />
+        <Stack.Screen name="Explore" component={Explore} options={{ headerShown: false }} />
+        <Stack.Screen name="Tour Planing" component={Sheduler} options={{ headerShown: false }} />
+        <Stack.Screen name="Profile" component={Profile} options={{ headerShown: false }} />
+        <Stack.Screen name="Search" component={Search} options={{ headerShown: false }} />
+        <Stack.Screen name="Hotels" component={Hotel} options={{ headerShown: false }} />
+        <Stack.Screen name="Attraction" component={Attraction} options={{ headerShown: false }} />
+        <Stack.Screen name="AttractionDetails" component={AttractionDetails} options={{ headerShown: false }} />
+        <Stack.Screen name="Resturants" component={Resturants} options={{ headerShown: false }} />
+        <Stack.Screen name="PhotoSpots" component={PhotoSpots} options={{ headerShown: false }} />
         <Stack.Screen name="EditProfile" component={EditProfile} options={{ headerShown: false }}/>
         <Stack.Screen name="AppSettings" component={AppSettings} options={{ headerShown: false }}/>
 
         <Stack.Screen name="ContactSupport" component={ContactSupport} options={{ headerShown: false }}/>
         <Stack.Screen name="TermsPrivacy" component={TermsPrivacy} options={{ headerShown: false }}/>
         <Stack.Screen name="SavedPlaces" component={SavedPlaces} options={{ headerShown: false }}/>
+        <Stack.Screen name="RoutePlanner" component={RoutePlanner} options={{ headerShown: false }}/>
       </Stack.Navigator>
       <ReviewsModalContainer />
     </NavigationContainer>

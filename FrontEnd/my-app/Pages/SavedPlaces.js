@@ -1,21 +1,20 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-    View, Text, TouchableOpacity, Image,
+    View, Text, TouchableOpacity,
     FlatList, Alert
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useColorScheme } from 'nativewind';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MaterialIcons } from '@expo/vector-icons';
 import '../global.css';
 
-import heartIcon from '../assets/heart.png';
-import locationPin from '../assets/location-pin.png';
-import star from '../assets/star.png';
-import trashbin from '../assets/trashbin.png';
-import drop from '../assets/drop.png';
 import { openGoogleReviews } from '../utils/reviewUtils';
 import ImageWithFallback from '../components/ImageWithFallback';
+import ScreenHeader from '../components/ScreenHeader';
+import ScenicBackground from '../components/ScenicBackground';
+import { COLORS, SHADOWS, STITCH_IMAGES } from '../constants/theme';
 
 export const SAVED_PLACES_KEY = 'savedPlaces';
 
@@ -67,15 +66,27 @@ export default function SavedPlaces() {
         );
     }, [savedPlaces]);
 
+    const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
+    const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+
     const renderItem = useCallback(({ item }) => (
         <TouchableOpacity
             onPress={() => navigation.navigate('Attraction', { selectAttraction: item })}
-            className="flex-row bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 mb-3 overflow-hidden"
-            style={{ elevation: isDark ? 0 : 3 }}
+            style={[
+                {
+                    flexDirection: 'row',
+                    backgroundColor: cardBg,
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor,
+                    marginBottom: 12,
+                    overflow: 'hidden',
+                },
+                !isDark && SHADOWS.card,
+            ]}
             activeOpacity={0.88}
         >
-            {/* Thumbnail */}
-            <View className="bg-gray-200 dark:bg-gray-700" style={{ width: 96, height: 96 }}>
+            <View style={{ width: 96, height: 96, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}>
                 {item.image_url ? (
                     <ImageWithFallback
                         source={{ uri: proxyImage(item.image_url) }}
@@ -85,19 +96,18 @@ export default function SavedPlaces() {
                 ) : null}
             </View>
 
-            {/* Info */}
-            <View className="flex-1 px-3 py-2 justify-between">
+            <View style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'space-between' }}>
                 <View>
                     <Text
-                        className="text-gray-900 dark:text-white font-bold text-sm"
+                        style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 15 }}
                         numberOfLines={1}
                     >
                         {item.attraction_name}
                     </Text>
-                    <View className="flex-row items-center mt-0.5">
-                        <Image source={locationPin} style={{ width: 12, height: 12 }} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 }}>
+                        <MaterialIcons name="location-on" size={13} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
                         <Text
-                            className="text-gray-400 dark:text-gray-500 text-xs ml-1"
+                            style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, flex: 1 }}
                             numberOfLines={1}
                         >
                             {item.city}{item.district ? `, ${item.district}` : ''}
@@ -105,7 +115,7 @@ export default function SavedPlaces() {
                     </View>
                     {item.category ? (
                         <Text
-                            className="text-orange-500 text-xs font-semibold mt-0.5"
+                            style={{ color: isDark ? COLORS.secondaryFixedDim : COLORS.secondary, fontSize: 11, fontWeight: '700', marginTop: 3 }}
                             numberOfLines={1}
                         >
                             {item.category}
@@ -113,110 +123,89 @@ export default function SavedPlaces() {
                     ) : null}
                 </View>
 
-                <View className="flex-row items-center justify-between">
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
                     <TouchableOpacity
                         onPress={() => openGoogleReviews(item.attraction_name, item.city, item.latitude, item.longitude)}
                         activeOpacity={0.7}
-                        className="flex-row items-center"
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                     >
-                        <Image source={star} style={{ width: 13, height: 13 }} />
-                        <Text className="text-amber-500 font-bold text-xs ml-1">
+                        <MaterialIcons name="star" size={14} color="#F59E0B" />
+                        <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 12 }}>
                             {item.rating}
                         </Text>
                         {item.num_reviews ? (
-                            <Text className="text-gray-300 dark:text-gray-600 text-xs ml-1">
+                            <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 11 }}>
                                 ({item.num_reviews})
                             </Text>
                         ) : null}
                     </TouchableOpacity>
                     {item.savedAt ? (
-                        <Text className="text-gray-300 dark:text-gray-600 text-[10px]">
+                        <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 10 }}>
                             {new Date(item.savedAt).toLocaleDateString()}
                         </Text>
                     ) : null}
                 </View>
             </View>
 
-            {/* Remove Button */}
             <TouchableOpacity
                 onPress={() => removePlace(item._id)}
-                className="justify-center items-center px-3"
+                style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 }}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 activeOpacity={0.7}
             >
-                <Image
-                    source={trashbin}
-                    style={{ width: 18, height: 18, tintColor: '#EF4444' }}
-                />
+                <MaterialIcons name="delete-outline" size={21} color={COLORS.error} />
             </TouchableOpacity>
         </TouchableOpacity>
-    ), [isDark, navigation, removePlace]);
+    ), [isDark, cardBg, borderColor, navigation, removePlace]);
 
     return (
         <SafeAreaProvider>
             <SafeAreaView
-                className="bg-white dark:bg-gray-900 flex-1"
+                style={{ flex: 1, backgroundColor: isDark ? '#0f172a' : COLORS.surface }}
                 edges={['top', 'right', 'left']}
             >
-                {/* Header */}
-                <View className="px-4 pt-4 pb-3 flex-row items-center border-b border-gray-100 dark:border-gray-800">
-                    <TouchableOpacity
-                        onPress={() => navigation.goBack()}
-                        className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 justify-center items-center mr-3"
-                        activeOpacity={0.7}
-                    >
-                        <Image
-                            source={drop}
-                            style={{
-                                width: 18, height: 18,
-                                transform: [{ rotate: '90deg' }],
-                                tintColor: isDark ? '#fff' : '#374151'
-                            }}
-                        />
-                    </TouchableOpacity>
+                <ScenicBackground source={STITCH_IMAGES.dalawellaBeach} />
+                <ScreenHeader
+                    title="Saved Places"
+                    subtitle={`${savedPlaces.length} PLACE${savedPlaces.length !== 1 ? 'S' : ''} SAVED`}
+                    mode="stack"
+                />
 
-                    <View className="flex-1">
-                        <Text className="text-gray-900 dark:text-white text-xl font-bold">
-                            Saved Places
-                        </Text>
-                        <Text className="text-gray-400 dark:text-gray-500 text-xs">
-                            {savedPlaces.length} place{savedPlaces.length !== 1 ? 's' : ''} saved
-                        </Text>
-                    </View>
-
-                    <View className="bg-red-100 dark:bg-red-900/30 h-10 w-10 rounded-full justify-center items-center">
-                        <Image
-                            source={heartIcon}
-                            style={{ width: 20, height: 20, tintColor: '#EF4444' }}
-                        />
-                    </View>
-                </View>
-
-                {/* Content */}
                 {loading ? (
-                    <View className="flex-1 justify-center items-center">
-                        <Text className="text-gray-400 dark:text-gray-500">Loading...</Text>
+                    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                        <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 14 }}>Loading saved places...</Text>
                     </View>
                 ) : savedPlaces.length === 0 ? (
-                    <View className="flex-1 justify-center items-center px-10">
-                        <View className="bg-red-50 dark:bg-red-900/20 w-24 h-24 rounded-full justify-center items-center mb-5">
-                            <Image
-                                source={heartIcon}
-                                style={{ width: 44, height: 44, tintColor: '#FCA5A5' }}
-                            />
+                    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 36 }}>
+                        <View style={{
+                            backgroundColor: isDark ? 'rgba(186,26,26,0.2)' : COLORS.errorContainer,
+                            width: 88,
+                            height: 88,
+                            borderRadius: 44,
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            marginBottom: 18,
+                        }}>
+                            <MaterialIcons name="favorite-border" size={40} color={COLORS.error} />
                         </View>
-                        <Text className="text-gray-900 dark:text-white text-xl font-bold text-center mb-2">
+                        <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 8 }}>
                             No Saved Places Yet
                         </Text>
-                        <Text className="text-gray-400 dark:text-gray-500 text-sm text-center leading-5">
-                            Explore attractions and tap the ♥ button on any place to save it here.
+                        <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 13.5, textAlign: 'center', lineHeight: 20 }}>
+                            Explore attractions and tap the heart icon on any place to save it to your collection.
                         </Text>
                         <TouchableOpacity
                             onPress={() => navigation.navigate('Attraction')}
-                            className="mt-6 bg-red-500 rounded-2xl px-8 py-3"
+                            style={{
+                                marginTop: 22,
+                                backgroundColor: COLORS.primary,
+                                borderRadius: 999,
+                                paddingHorizontal: 28,
+                                paddingVertical: 13,
+                            }}
                             activeOpacity={0.85}
                         >
-                            <Text className="text-white font-bold">Explore Places</Text>
+                            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>Explore Places</Text>
                         </TouchableOpacity>
                     </View>
                 ) : (
