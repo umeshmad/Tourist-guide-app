@@ -1,8 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { Text, Image, View, ScrollView, FlatList, TextInput, TouchableOpacity, Alert, ActivityIndicator, Modal } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Text, Image, View, ScrollView, FlatList, TextInput, TouchableOpacity, Alert, ActivityIndicator, Modal, Linking } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute } from '@react-navigation/native';
 import { useColorScheme } from 'nativewind';
+import { SAVED_PLACES_KEY } from './SavedPlaces';
+import Foggy from '../assets/Foggy.png';
+import Clear from '../assets/Clear.png';
+import stormy from '../assets/stormy.png';
+import PartlyCloudy from '../assets/PartlyCloudy.png';
+import Showers from '../assets/Showers.png';
+import Snow from '../assets/Snow.png';
+import rainy from '../assets/rainy.png';
 import logo from '../assets/search.png';
 import setting from '../assets/settings 1.png';
 import star from '../assets/star.png';
@@ -26,6 +34,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUserEmail } from '../utils/prefUtils';
 import '../global.css';
 import { openGoogleReviews } from '../utils/reviewUtils';
+import { getBookingUrl } from '../utils/bookingUtils';
 import { MaterialIcons } from '@expo/vector-icons';
 import ImageWithFallback from '../components/ImageWithFallback';
 import ScreenHeader from '../components/ScreenHeader';
@@ -98,6 +107,34 @@ const parseHotelPrice = (price) => {
     return Number.isFinite(parsedPrice) ? parsedPrice : null;
 };
 
+const formatHotelPrice = (hotel) => {
+    if (hotel?.price_per_night_usd != null && hotel.price_per_night_usd !== '') {
+        const str = String(hotel.price_per_night_usd);
+        return str.includes('$') ? str : `$${str}`;
+    }
+    return hotel?.search_price_text || 'Check rates';
+};
+
+const getWeatherImage = (code) => {
+    if (code === 0) return Clear;
+    if (code <= 3) return PartlyCloudy;
+    if (code <= 48) return Foggy;
+    if (code <= 67) return rainy;
+    if (code <= 77) return Snow;
+    if (code <= 82) return Showers;
+    return stormy;
+};
+
+const getWeatherDescription = (code) => {
+    if (code === 0) return 'Clear Sky';
+    if (code <= 3) return 'Partly Cloudy';
+    if (code <= 48) return 'Foggy';
+    if (code <= 67) return 'Rainy';
+    if (code <= 77) return 'Snowfall';
+    if (code <= 82) return 'Showers';
+    return 'Stormy';
+};
+
 const fetaturesIcon = {
     "Free WiFi": wifi,
     "Swimming Pool": pool,
@@ -127,6 +164,8 @@ export default function Hotel() {
     const [loading, setLoading] = useState(false);
     const [nearbymap, setNearByMap] = useState({});
     const [nearbyLoading, setNearbyLoading] = useState({});
+    const [weatherMap, setWeatherMap] = useState({});
+    const [savedIds, setSavedIds] = useState(new Set());
     const [originalHotels, setOriginalHotels] = useState([]);
     const navigation = useNavigation();
     const singleHotel = Route.params?.hotel;
@@ -142,6 +181,73 @@ export default function Hotel() {
             .filter(hotel => hotel.preferenceMatch || (hotel.preferenceScore != null && hotel.preferenceScore > 0))
             .slice(0, 10)
     );
+
+    useEffect(() => {
+        (async () => {
+            try {
+                const data = await AsyncStorage.getItem(SAVED_PLACES_KEY);
+                const list = data ? JSON.parse(data) : [];
+                setSavedIds(new Set(list.map(p => String(p._id || p.hotel_name || p.attraction_name))));
+            } catch (e) { }
+        })();
+    }, []);
+
+    const toggleSave = useCallback(async (hotel) => {
+        try {
+            const id = String(hotel._id || hotel.hotel_name);
+            const data = await AsyncStorage.getItem(SAVED_PLACES_KEY);
+            const list = data ? JSON.parse(data) : [];
+            const exists = list.some(p => String(p._id || p.hotel_name || p.attraction_name) === id);
+            let updated;
+            if (exists) {
+                updated = list.filter(p => String(p._id || p.hotel_name || p.attraction_name) !== id);
+            } else {
+                updated = [
+                    ...list,
+                    {
+                        ...hotel,
+                        _id: hotel._id || id,
+                        attraction_name: hotel.hotel_name,
+                        category: hotel.room_type || 'Hotels',
+                        rating: hotel.star_rating || hotel.rating_value || '4.5',
+                        savedAt: new Date().toISOString(),
+                    },
+                ];
+            }
+            await AsyncStorage.setItem(SAVED_PLACES_KEY, JSON.stringify(updated));
+            setSavedIds(new Set(updated.map(p => String(p._id || p.hotel_name || p.attraction_name))));
+        } catch (err) {
+            Alert.alert('Error', 'Could not update saved places');
+        }
+    }, []);
+
+    const handleOpenMap = useCallback((hotel) => {
+        const lat = parseFloat(hotel.latitude);
+        const lon = parseFloat(hotel.longitude);
+        const url = hotel.google_maps_url
+            || (Number.isFinite(lat) && Number.isFinite(lon)
+                ? `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`
+                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hotel.hotel_name}, ${hotel.city || 'Sri Lanka'}`)}`);
+        Linking.openURL(url).catch(() => Alert.alert('Unable to open map', 'Please try again.'));
+    }, []);
+
+    const handleBookHotel = useCallback((hotel) => {
+        const url = getBookingUrl(hotel);
+        Linking.openURL(url).catch(() => Alert.alert('Unable to open Booking.com', 'Please try again.'));
+    }, []);
+
+    const fetchWeather = useCallback(async (lat, lon, index) => {
+        if (!lat || !lon || weatherMap[index]) return;
+        try {
+            const res = await fetch(`${BASE_URL}/weather?lat=${lat}&lon=${lon}`);
+            const data = await res.json();
+            if (data && data.temperature_2m !== undefined) {
+                setWeatherMap(prev => ({ ...prev, [index]: data }));
+            }
+        } catch (err) {
+            console.error('Failed to fetch hotel weather:', err);
+        }
+    }, [weatherMap]);
 
     useEffect(() => {
         const hotelParam = Route.params?.hotel || Route.params?.hotels;
@@ -241,7 +347,10 @@ export default function Hotel() {
     const handleExpand = (hotel, index) => {
         const isOpening = expand !== index;
         setExpand(isOpening ? index : null);
-        if (isOpening) fetchNearbyAtrractionPlaces(hotel, index);
+        if (isOpening) {
+            fetchNearbyAtrractionPlaces(hotel, index);
+            fetchWeather(hotel.latitude, hotel.longitude, index);
+        }
     };
 
     const addHotel = async (hotel) => {
@@ -344,12 +453,13 @@ export default function Hotel() {
                 )}
 
                 {/* Filter Pills */}
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={{ flexGrow: 0 }}
-                    contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 6, gap: 8, alignItems: 'center' }}
-                >
+                <View style={{ flexShrink: 0 }}>
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        style={{ flexGrow: 0, flexShrink: 0 }}
+                        contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 6, gap: 8, alignItems: 'center' }}
+                    >
                     <TouchableOpacity
                         onPress={() => { setSelected(1); setHotels([...originalHotels]); }}
                         style={[
@@ -425,6 +535,7 @@ export default function Hotel() {
                         </Text>
                     </TouchableOpacity>
                 </ScrollView>
+                </View>
 
                 {/* Results Meta Header */}
                 <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -451,10 +562,16 @@ export default function Hotel() {
                         renderItem={({ item: hotel, index }) => {
                             const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
                             const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+                            const hotelId = String(hotel._id || hotel.hotel_name);
+                            const isSaved = savedIds.has(hotelId);
+                            const weatherInfo = weatherMap[index];
+                            const priceText = formatHotelPrice(hotel);
+                            const locationText = hotel.address_text || [hotel.city || hotel.nearest_cities, hotel.district].filter(Boolean).join(', ');
+
                             return (
                                 <View style={{ marginBottom: 14 }}>
 
-                                    {/* Collapsed Card */}
+                                    {/* Collapsed Card (Attraction Style) */}
                                     {expand !== index && (
                                         <TouchableOpacity
                                             onPress={() => handleExpand(hotel, index)}
@@ -470,93 +587,92 @@ export default function Hotel() {
                                             ]}
                                             activeOpacity={0.92}
                                         >
-                                            <View style={{ width: '100%', height: 156, position: 'relative', backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}>
+                                            <View style={{ position: 'relative', width: '100%', height: 156, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}>
                                                 <ImageWithFallback
                                                     source={{ uri: proxyImage(hotel.image_url) }}
                                                     style={{ width: '100%', height: 156 }}
                                                     resizeMode="cover"
                                                 />
-                                                {suggestedHotels.has(hotel) && (
-                                                    <View style={{
-                                                        position: 'absolute',
-                                                        top: 12,
-                                                        left: 12,
-                                                        backgroundColor: COLORS.secondaryContainer,
-                                                        paddingHorizontal: 10,
-                                                        paddingVertical: 4,
-                                                        borderRadius: 999,
-                                                        flexDirection: 'row',
-                                                        alignItems: 'center',
-                                                        gap: 4,
-                                                    }}>
-                                                        <MaterialIcons name="auto-awesome" size={12} color={COLORS.onSecondaryFixed} />
-                                                        <Text style={{ color: COLORS.onSecondaryFixed, fontSize: 11, fontWeight: '800' }}>Suggested for you</Text>
-                                                    </View>
-                                                )}
-                                                <View style={[
-                                                    {
-                                                        position: 'absolute',
-                                                        top: 12,
-                                                        right: 12,
-                                                        backgroundColor: isDark ? 'rgba(15,23,42,0.9)' : 'rgba(255,255,255,0.94)',
-                                                        borderRadius: 999,
-                                                        paddingHorizontal: 10,
-                                                        paddingVertical: 5,
-                                                        flexDirection: 'row',
-                                                        alignItems: 'center',
-                                                        gap: 4,
-                                                    },
-                                                    !isDark && SHADOWS.subtle,
-                                                ]}>
-                                                    <MaterialIcons name="star" size={14} color="#F59E0B" />
-                                                    <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 12 }}>{hotel.star_rating}</Text>
+                                                <View style={{ position: 'absolute', top: 12, left: 12, zIndex: 10, gap: 6, alignItems: 'flex-start' }}>
+                                                    {hotel.room_type ? (
+                                                        <View style={{
+                                                            backgroundColor: COLORS.secondaryContainer,
+                                                            borderRadius: 999,
+                                                            paddingHorizontal: 10,
+                                                            paddingVertical: 4,
+                                                        }}>
+                                                            <Text style={{ color: COLORS.onSecondaryFixed, fontSize: 11, fontWeight: '800' }}>{hotel.room_type}</Text>
+                                                        </View>
+                                                    ) : null}
+                                                    {suggestedHotels.has(hotel) && (
+                                                        <View style={{
+                                                            backgroundColor: COLORS.primaryContainer,
+                                                            borderRadius: 999,
+                                                            paddingHorizontal: 10,
+                                                            paddingVertical: 4,
+                                                            flexDirection: 'row',
+                                                            alignItems: 'center',
+                                                            gap: 4,
+                                                        }}>
+                                                            <MaterialIcons name="auto-awesome" size={11} color="#fff" />
+                                                            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>Suggested for you</Text>
+                                                        </View>
+                                                    )}
                                                 </View>
+                                                <TouchableOpacity
+                                                    onPress={(e) => {
+                                                        e.stopPropagation?.();
+                                                        openGoogleReviews(hotel.hotel_name, hotel.city || hotel.nearest_cities, hotel.latitude, hotel.longitude);
+                                                    }}
+                                                    activeOpacity={0.7}
+                                                    style={[
+                                                        {
+                                                            position: 'absolute',
+                                                            top: 12,
+                                                            right: 12,
+                                                            backgroundColor: isDark ? 'rgba(15,23,42,0.9)' : 'rgba(255,255,255,0.94)',
+                                                            borderRadius: 999,
+                                                            paddingHorizontal: 10,
+                                                            paddingVertical: 5,
+                                                            flexDirection: 'row',
+                                                            alignItems: 'center',
+                                                            gap: 4,
+                                                        },
+                                                        !isDark && SHADOWS.subtle,
+                                                    ]}
+                                                >
+                                                    <MaterialIcons name="star" size={14} color="#F59E0B" />
+                                                    <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 12 }}>
+                                                        {hotel.star_rating || hotel.rating_value || '4.5'}
+                                                    </Text>
+                                                </TouchableOpacity>
                                             </View>
 
-                                            <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
-                                                <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                                                    <View style={{ flex: 1, paddingRight: 12 }}>
-                                                        <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 16, fontWeight: '800' }} numberOfLines={1}>
-                                                            {hotel.hotel_name}
-                                                        </Text>
-                                                        <TouchableOpacity
-                                                            onPress={(e) => {
-                                                                e.stopPropagation?.();
-                                                                openGoogleReviews(hotel.hotel_name, hotel.city || hotel.nearest_cities, hotel.latitude, hotel.longitude);
-                                                            }}
-                                                            activeOpacity={0.7}
-                                                            style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 }}
-                                                        >
-                                                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 12 }}>
-                                                                ({hotel.review_count} reviews){hotel.distanceKm != null ? ` · ${hotel.distanceKm} km away` : ''}
-                                                            </Text>
-                                                        </TouchableOpacity>
-                                                    </View>
-                                                    <TouchableOpacity
-                                                        onPress={() => openSlotPicker(hotel, index)}
-                                                        style={{
-                                                            backgroundColor: COLORS.primary,
-                                                            borderRadius: 999,
-                                                            paddingHorizontal: 14,
-                                                            paddingVertical: 8,
-                                                        }}
-                                                    >
-                                                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>+ Add</Text>
-                                                    </TouchableOpacity>
+                                            <View style={{ paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                                <View style={{ flex: 1, paddingRight: 12 }}>
+                                                    <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 16, fontWeight: '800' }} numberOfLines={1}>
+                                                        {hotel.hotel_name}
+                                                    </Text>
+                                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginTop: 3 }} numberOfLines={1}>
+                                                        {hotel.description || locationText}
+                                                    </Text>
+                                                    <Text style={{ color: isDark ? '#64748b' : COLORS.outline, fontSize: 11, marginTop: 4 }}>
+                                                        ({hotel.review_count || 0} reviews) · {priceText}/night{hotel.distanceKm != null ? ` · ${hotel.distanceKm} km away` : ''}
+                                                    </Text>
                                                 </View>
-                                                <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 10 }}>
-                                                    <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontWeight: '800', fontSize: 18 }}>
-                                                        {hotel.price_per_night_usd}
-                                                    </Text>
-                                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 12, fontWeight: '600', marginLeft: 5 }}>
-                                                        / night
-                                                    </Text>
+                                                <View style={{
+                                                    backgroundColor: isDark ? 'rgba(30,64,175,0.28)' : COLORS.primaryFixed,
+                                                    borderRadius: 999,
+                                                    paddingHorizontal: 14,
+                                                    paddingVertical: 8,
+                                                }}>
+                                                    <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 12, fontWeight: '800' }}>View</Text>
                                                 </View>
                                             </View>
                                         </TouchableOpacity>
                                     )}
 
-                                    {/* Expanded Card */}
+                                    {/* Expanded Card (Attraction Style) */}
                                     {expand === index && (
                                         <View style={[
                                             {
@@ -568,25 +684,12 @@ export default function Hotel() {
                                             },
                                             !isDark && SHADOWS.card,
                                         ]}>
-                                            <View style={{ width: '100%', height: 205, position: 'relative', backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}>
-                                                <ImageWithFallback source={{ uri: proxyImage(hotel.image_url) }} style={{ width: '100%', height: 205 }} resizeMode="cover" />
-                                                {suggestedHotels.has(hotel) && (
-                                                    <View style={{
-                                                        position: 'absolute',
-                                                        top: 14,
-                                                        left: 14,
-                                                        backgroundColor: COLORS.secondaryContainer,
-                                                        paddingHorizontal: 12,
-                                                        paddingVertical: 5,
-                                                        borderRadius: 999,
-                                                        flexDirection: 'row',
-                                                        alignItems: 'center',
-                                                        gap: 4,
-                                                    }}>
-                                                        <MaterialIcons name="auto-awesome" size={13} color={COLORS.onSecondaryFixed} />
-                                                        <Text style={{ color: COLORS.onSecondaryFixed, fontSize: 11, fontWeight: '800' }}>Suggested for you</Text>
-                                                    </View>
-                                                )}
+                                            <View style={{ position: 'relative' }}>
+                                                <ImageWithFallback
+                                                    source={{ uri: proxyImage(hotel.image_url) }}
+                                                    style={{ width: '100%', height: 210, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer }}
+                                                    resizeMode="cover"
+                                                />
                                                 <TouchableOpacity
                                                     onPress={() => setExpand(null)}
                                                     style={{
@@ -603,41 +706,215 @@ export default function Hotel() {
                                                 >
                                                     <MaterialIcons name="keyboard-arrow-up" size={22} color="#fff" />
                                                 </TouchableOpacity>
+
+                                                {hotel.room_type ? (
+                                                    <View style={{
+                                                        position: 'absolute',
+                                                        top: 14,
+                                                        left: 14,
+                                                        backgroundColor: COLORS.secondaryContainer,
+                                                        borderRadius: 999,
+                                                        paddingHorizontal: 12,
+                                                        paddingVertical: 5,
+                                                    }}>
+                                                        <Text style={{ color: COLORS.onSecondaryFixed, fontSize: 11, fontWeight: '800' }}>{hotel.room_type}</Text>
+                                                    </View>
+                                                ) : null}
+                                                {suggestedHotels.has(hotel) && (
+                                                    <View style={{
+                                                        position: 'absolute',
+                                                        top: hotel.room_type ? 48 : 14,
+                                                        left: 14,
+                                                        backgroundColor: COLORS.primaryContainer,
+                                                        borderRadius: 999,
+                                                        paddingHorizontal: 10,
+                                                        paddingVertical: 4,
+                                                        flexDirection: 'row',
+                                                        alignItems: 'center',
+                                                        gap: 4,
+                                                    }}>
+                                                        <MaterialIcons name="auto-awesome" size={11} color="#fff" />
+                                                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>Suggested for you</Text>
+                                                    </View>
+                                                )}
                                             </View>
 
                                             <View style={{ padding: 18 }}>
-                                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                                    <View style={{ flex: 1, paddingRight: 10 }}>
-                                                        <Text style={{ fontSize: 20, color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800' }}>
-                                                            {hotel.hotel_name}
+                                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                                                    <Text style={{ flex: 1, fontSize: 20, color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800' }}>
+                                                        {hotel.hotel_name}
+                                                    </Text>
+                                                    <TouchableOpacity
+                                                        onPress={() => toggleSave(hotel)}
+                                                        style={{
+                                                            width: 38,
+                                                            height: 38,
+                                                            borderRadius: 19,
+                                                            justifyContent: 'center',
+                                                            alignItems: 'center',
+                                                            backgroundColor: isSaved ? COLORS.error : (isDark ? '#334155' : COLORS.surfaceContainerHigh),
+                                                        }}
+                                                        activeOpacity={0.8}
+                                                    >
+                                                        <MaterialIcons
+                                                            name={isSaved ? 'favorite' : 'favorite-border'}
+                                                            size={19}
+                                                            color={isSaved ? '#fff' : (isDark ? '#cbd5e1' : COLORS.onSurfaceVariant)}
+                                                        />
+                                                    </TouchableOpacity>
+                                                </View>
+
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
+                                                    <TouchableOpacity
+                                                        onPress={() => openGoogleReviews(hotel.hotel_name, hotel.city || hotel.nearest_cities, hotel.latitude, hotel.longitude)}
+                                                        activeOpacity={0.7}
+                                                        style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}
+                                                    >
+                                                        <MaterialIcons name="star" size={16} color="#F59E0B" />
+                                                        <Text style={{ fontSize: 14, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>
+                                                            {hotel.star_rating || hotel.rating_value || '4.5'}
                                                         </Text>
-                                                        <TouchableOpacity
-                                                            onPress={() => openGoogleReviews(hotel.hotel_name, hotel.city || hotel.nearest_cities, hotel.latitude, hotel.longitude)}
-                                                            activeOpacity={0.7}
-                                                            style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 5 }}
-                                                        >
-                                                            <MaterialIcons name="star" size={16} color="#F59E0B" />
-                                                            <Text style={{ fontSize: 14, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>{hotel.star_rating}</Text>
-                                                            <Text style={{ fontSize: 12, color: isDark ? '#94a3b8' : COLORS.outline }}>
-                                                                ({hotel.review_count} reviews){hotel.distanceKm != null ? ` · ${hotel.distanceKm} km away` : ''}
-                                                            </Text>
-                                                        </TouchableOpacity>
-                                                    </View>
-                                                    <View style={{ alignItems: 'flex-end' }}>
-                                                        <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontWeight: '800', fontSize: 22 }}>
-                                                            {hotel.price_per_night_usd}
+                                                        <Text style={{ fontSize: 12, color: isDark ? '#94a3b8' : COLORS.outline }}>
+                                                            ({hotel.review_count || 0} reviews){hotel.distanceKm != null ? ` · ${hotel.distanceKm} km away` : ''}
                                                         </Text>
-                                                        <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#94a3b8' : COLORS.outline }}>per night</Text>
+                                                    </TouchableOpacity>
+
+                                                    <View style={{
+                                                        backgroundColor: isDark ? 'rgba(30,64,175,0.28)' : COLORS.primaryFixed,
+                                                        borderRadius: 999,
+                                                        paddingHorizontal: 10,
+                                                        paddingVertical: 4,
+                                                    }}>
+                                                        <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 12, fontWeight: '800' }}>
+                                                            {priceText}/night
+                                                        </Text>
                                                     </View>
                                                 </View>
 
-                                                <Text style={{ fontSize: 13.5, lineHeight: 20, color: isDark ? '#cbd5e1' : COLORS.onSurfaceVariant, marginTop: 12 }}>
-                                                    {hotel.description}
-                                                </Text>
+                                                {(locationText || weatherInfo) ? (
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8 }}>
+                                                        {locationText ? (
+                                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                                                                <MaterialIcons name="location-on" size={16} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                                                <Text style={{ fontSize: 13, color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, flex: 1 }}>
+                                                                    {locationText}
+                                                                </Text>
+                                                            </View>
+                                                        ) : <View style={{ flex: 1 }} />}
 
+                                                        {weatherInfo ? (
+                                                            <View style={{
+                                                                flexDirection: 'row',
+                                                                alignItems: 'center',
+                                                                backgroundColor: isDark ? '#0f172a' : COLORS.surfaceContainerLow,
+                                                                borderRadius: 12,
+                                                                paddingHorizontal: 8,
+                                                                paddingVertical: 4,
+                                                                borderWidth: 1,
+                                                                borderColor,
+                                                            }}>
+                                                                <Image
+                                                                    source={getWeatherImage(weatherInfo.weathercode)}
+                                                                    style={{ width: 20, height: 20 }}
+                                                                    resizeMode="contain"
+                                                                />
+                                                                <View style={{ marginLeft: 5 }}>
+                                                                    <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }}>
+                                                                        {Math.round(weatherInfo.temperature_2m)}°C
+                                                                    </Text>
+                                                                    <Text style={{ fontSize: 9, color: isDark ? '#94a3b8' : COLORS.outline }}>
+                                                                        {getWeatherDescription(weatherInfo.weathercode)}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                        ) : null}
+                                                    </View>
+                                                ) : null}
+
+                                                {hotel.description ? (
+                                                    <Text style={{ fontSize: 13.5, lineHeight: 20, color: isDark ? '#cbd5e1' : COLORS.onSurfaceVariant, marginTop: 12 }}>
+                                                        {hotel.description}
+                                                    </Text>
+                                                ) : null}
+
+                                                {/* View Full Details CTA (Attraction Style) */}
+                                                <TouchableOpacity
+                                                    onPress={() => navigation.navigate('HotelDetails', {
+                                                        hotel: { ...hotel, weatherInfo },
+                                                        nearbyAttractions: nearbymap[index] || [],
+                                                        dayID: Route.params?.dayID,
+                                                    })}
+                                                    style={{
+                                                        marginTop: 14,
+                                                        flexDirection: 'row',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'space-between',
+                                                        borderRadius: 14,
+                                                        borderWidth: 1,
+                                                        borderColor: isDark ? 'rgba(184,196,255,0.25)' : 'rgba(0,40,142,0.18)',
+                                                        backgroundColor: isDark ? 'rgba(30,64,175,0.22)' : COLORS.primaryFixed,
+                                                        paddingHorizontal: 14,
+                                                        paddingVertical: 12,
+                                                    }}
+                                                >
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                                        <MaterialIcons name="menu-book" size={18} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                                        <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? COLORS.primaryFixedDim : COLORS.primary }}>
+                                                            View full hotel details
+                                                        </Text>
+                                                    </View>
+                                                    <MaterialIcons name="chevron-right" size={20} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                                </TouchableOpacity>
+
+                                                {/* Weather Advisory */}
+                                                {weatherInfo?.alert && (
+                                                    <View
+                                                        style={{
+                                                            flexDirection: 'row',
+                                                            alignItems: 'flex-start',
+                                                            borderRadius: 14,
+                                                            padding: 12,
+                                                            marginTop: 12,
+                                                            backgroundColor: weatherInfo.alert.level === 'red'
+                                                                ? (isDark ? 'rgba(127,29,29,0.35)' : COLORS.errorContainer)
+                                                                : (isDark ? 'rgba(120,53,15,0.35)' : COLORS.secondaryFixed),
+                                                        }}
+                                                    >
+                                                        <MaterialIcons
+                                                            name="warning"
+                                                            size={18}
+                                                            color={weatherInfo.alert.level === 'red' ? COLORS.error : COLORS.secondary}
+                                                            style={{ marginRight: 8, marginTop: 2 }}
+                                                        />
+                                                        <View style={{ flex: 1 }}>
+                                                            <Text style={{
+                                                                fontSize: 12,
+                                                                fontWeight: '800',
+                                                                color: weatherInfo.alert.level === 'red'
+                                                                    ? (isDark ? '#fca5a5' : COLORS.onErrorContainer)
+                                                                    : (isDark ? '#fcd34d' : COLORS.onSecondaryFixed),
+                                                            }}>
+                                                                Weather Advisory ({weatherInfo.alert.level?.toUpperCase()})
+                                                            </Text>
+                                                            <Text style={{
+                                                                fontSize: 11,
+                                                                marginTop: 3,
+                                                                lineHeight: 16,
+                                                                color: weatherInfo.alert.level === 'red'
+                                                                    ? (isDark ? '#fecaca' : COLORS.onErrorContainer)
+                                                                    : (isDark ? '#fde68a' : COLORS.onSecondaryFixedVariant),
+                                                            }}>
+                                                                {weatherInfo.alert.message}
+                                                            </Text>
+                                                        </View>
+                                                    </View>
+                                                )}
+
+                                                {/* Amenities Pills */}
                                                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, gap: 8 }}>
                                                     {hotel.features ? hotel.features.split(";").map((features, idx) => {
                                                         const name = features.trim();
+                                                        if (!name) return null;
                                                         const icon = fetaturesIcon[name];
                                                         return (
                                                             <View key={idx} style={{
@@ -658,37 +935,9 @@ export default function Hotel() {
                                                     }) : null}
                                                 </View>
 
-                                                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-                                                    <TouchableOpacity
-                                                        onPress={() => setRideHotel(hotel)}
-                                                        style={{
-                                                            backgroundColor: isDark ? 'rgba(245,158,11,0.2)' : COLORS.secondaryFixed,
-                                                            borderRadius: 999,
-                                                            paddingHorizontal: 16,
-                                                            paddingVertical: 10,
-                                                            flexDirection: 'row',
-                                                            alignItems: 'center',
-                                                            gap: 6,
-                                                        }}
-                                                    >
-                                                        <MaterialIcons name="local-taxi" size={16} color={isDark ? '#FCD34D' : COLORS.secondary} />
-                                                        <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#FCD34D' : COLORS.onSecondaryFixed }}>Book Uber</Text>
-                                                    </TouchableOpacity>
-                                                    <TouchableOpacity
-                                                        onPress={() => openSlotPicker(hotel, index)}
-                                                        style={{
-                                                            backgroundColor: COLORS.primary,
-                                                            borderRadius: 999,
-                                                            paddingHorizontal: 22,
-                                                            paddingVertical: 10,
-                                                        }}
-                                                    >
-                                                        <Text style={{ fontSize: 14, fontWeight: '800', color: '#fff' }}>Select Stay</Text>
-                                                    </TouchableOpacity>
-                                                </View>
+                                                <View style={{ height: 1, backgroundColor: borderColor, marginVertical: 16 }} />
 
-                                                <View style={{ height: 1, backgroundColor: borderColor, marginVertical: 18 }} />
-
+                                                {/* Nearby Attraction Places */}
                                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                                                     <MaterialIcons name="place" size={20} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
                                                     <Text style={{ fontSize: 16, color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800' }}>
@@ -702,14 +951,19 @@ export default function Hotel() {
                                                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                                                         <View style={{ flexDirection: 'row', paddingVertical: 8, gap: 12 }}>
                                                             {(nearbymap[index] && nearbymap[index].length > 0) ? nearbymap[index].map((attraction, i) => (
-                                                                <View key={i} style={{
-                                                                    backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainerLow,
-                                                                    width: 240,
-                                                                    borderRadius: 18,
-                                                                    overflow: 'hidden',
-                                                                    borderWidth: 1,
-                                                                    borderColor,
-                                                                }}>
+                                                                <TouchableOpacity
+                                                                    key={i}
+                                                                    activeOpacity={0.88}
+                                                                    onPress={() => navigation.navigate('AttractionDetails', { place: attraction, dayID: Route.params?.dayID })}
+                                                                    style={{
+                                                                        backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainerLow,
+                                                                        width: 240,
+                                                                        borderRadius: 18,
+                                                                        overflow: 'hidden',
+                                                                        borderWidth: 1,
+                                                                        borderColor,
+                                                                    }}
+                                                                >
                                                                     <ImageWithFallback source={{ uri: proxyImage(attraction.image_url) }} style={{ width: '100%', height: 126 }} resizeMode="cover" />
                                                                     <View style={{ padding: 12 }}>
                                                                         <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontSize: 14, fontWeight: '800' }} numberOfLines={1}>
@@ -726,7 +980,7 @@ export default function Hotel() {
                                                                             {attraction.description}
                                                                         </Text>
                                                                     </View>
-                                                                </View>
+                                                                </TouchableOpacity>
                                                             )) : (
                                                                 <Text style={{ fontSize: 13, color: isDark ? '#94a3b8' : COLORS.outline }}>
                                                                     No attractions within {HOTEL_ATTRACTION_RADIUS_KM} km of this hotel.
@@ -736,22 +990,106 @@ export default function Hotel() {
                                                     </ScrollView>
                                                 )}
 
-                                                <TouchableOpacity
-                                                    onPress={() => addHotelAndAttractions(hotel, index)}
-                                                    style={{
-                                                        backgroundColor: COLORS.primary,
-                                                        borderRadius: 999,
-                                                        paddingVertical: 14,
-                                                        marginTop: 14,
-                                                        flexDirection: 'row',
-                                                        justifyContent: 'center',
-                                                        alignItems: 'center',
-                                                        gap: 8,
-                                                    }}
-                                                >
-                                                    <MaterialIcons name="playlist-add" size={20} color="#fff" />
-                                                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#fff' }}>Add to To-Do List</Text>
-                                                </TouchableOpacity>
+                                                <View style={{ height: 1, backgroundColor: borderColor, marginVertical: 16 }} />
+
+                                                {/* Attraction-style Action Buttons */}
+                                                <View style={{ flexDirection: 'row', gap: 10 }}>
+                                                    <TouchableOpacity
+                                                        onPress={() => handleOpenMap(hotel)}
+                                                        style={{
+                                                            flex: 1,
+                                                            borderWidth: 1.5,
+                                                            borderColor: isDark ? COLORS.primaryFixedDim : COLORS.primary,
+                                                            borderRadius: 999,
+                                                            paddingVertical: 12,
+                                                            flexDirection: 'row',
+                                                            justifyContent: 'center',
+                                                            alignItems: 'center',
+                                                            gap: 6,
+                                                        }}
+                                                    >
+                                                        <MaterialIcons name="directions" size={18} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                                        <Text style={{ color: isDark ? COLORS.primaryFixedDim : COLORS.primary, fontSize: 13, fontWeight: '800' }}>Get Direction</Text>
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        onPress={() => openSlotPicker(hotel, index)}
+                                                        style={{
+                                                            flex: 1,
+                                                            backgroundColor: COLORS.primary,
+                                                            borderRadius: 999,
+                                                            paddingVertical: 12,
+                                                            flexDirection: 'row',
+                                                            justifyContent: 'center',
+                                                            alignItems: 'center',
+                                                            gap: 6,
+                                                        }}
+                                                    >
+                                                        <MaterialIcons name="add-circle-outline" size={18} color="#fff" />
+                                                        <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>Add to Plan</Text>
+                                                    </TouchableOpacity>
+                                                </View>
+
+                                                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                                                    <TouchableOpacity
+                                                        onPress={() => handleBookHotel(hotel)}
+                                                        activeOpacity={0.85}
+                                                        style={{
+                                                            flex: 1,
+                                                            backgroundColor: COLORS.tertiary,
+                                                            borderRadius: 999,
+                                                            paddingVertical: 11,
+                                                            flexDirection: 'row',
+                                                            justifyContent: 'center',
+                                                            alignItems: 'center',
+                                                            gap: 6,
+                                                        }}
+                                                    >
+                                                        <MaterialIcons name="hotel" size={18} color="#fff" />
+                                                        <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>
+                                                            Book Now
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        onPress={() => setRideHotel(hotel)}
+                                                        activeOpacity={0.85}
+                                                        style={{
+                                                            flex: 1,
+                                                            backgroundColor: isDark ? 'rgba(245,158,11,0.2)' : COLORS.secondaryFixed,
+                                                            borderRadius: 999,
+                                                            paddingVertical: 11,
+                                                            flexDirection: 'row',
+                                                            justifyContent: 'center',
+                                                            alignItems: 'center',
+                                                            gap: 6,
+                                                        }}
+                                                    >
+                                                        <MaterialIcons name="local-taxi" size={18} color={isDark ? '#FCD34D' : COLORS.secondary} />
+                                                        <Text style={{ color: isDark ? '#FCD34D' : COLORS.onSecondaryFixed, fontSize: 13, fontWeight: '800' }}>
+                                                            Book Uber
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                </View>
+
+                                                {(nearbymap[index] && nearbymap[index].length > 0) && (
+                                                    <TouchableOpacity
+                                                        onPress={() => addHotelAndAttractions(hotel, index)}
+                                                        style={{
+                                                            marginTop: 10,
+                                                            backgroundColor: isDark ? 'rgba(30,64,175,0.28)' : COLORS.primaryFixed,
+                                                            borderRadius: 999,
+                                                            paddingVertical: 11,
+                                                            flexDirection: 'row',
+                                                            justifyContent: 'center',
+                                                            alignItems: 'center',
+                                                            gap: 7,
+                                                        }}
+                                                    >
+                                                        <MaterialIcons name="playlist-add" size={18} color={isDark ? COLORS.primaryFixedDim : COLORS.primary} />
+                                                        <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? COLORS.primaryFixedDim : COLORS.primary }}>
+                                                            Add Stay & Nearby Attractions
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                )}
                                             </View>
                                         </View>
                                     )}

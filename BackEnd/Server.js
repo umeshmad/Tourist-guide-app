@@ -133,7 +133,9 @@ async function mongodbconnect() {
       console.error("Travel history retention index setup failed:", indexError);
     }
   } catch (err) {
-    console.error(err);
+    console.error("MongoDB connection failed, retrying in 3s:", err.message || err);
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    return mongodbconnect();
   }
 };
 
@@ -148,7 +150,12 @@ async function geocodeCity(cityName) {
 const HOTEL_ATTRACTION_RADIUS_KM = 10;
 
 async function assignNearbyAttractions(hotels) {
+  if (!Array.isArray(hotels) || hotels.length === 0 || hotels.length > 50) {
+    return hotels;
+  }
+
   const hotelsWithCoordinates = hotels.filter(hotel =>
+    !hotel.nearby_attractions &&
     Number.isFinite(parseFloat(hotel.latitude)) &&
     Number.isFinite(parseFloat(hotel.longitude))
   );
@@ -1457,6 +1464,7 @@ app.get("/recommendations/personal", async (req, res) => {
       return (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0);
     });
     scored = diversifyResults(scored);
+    scored.sort((a, b) => Number(Boolean(b.preferenceMatch)) - Number(Boolean(a.preferenceMatch)));
 
     res.json(scored.slice(0, 10));
   } catch (err) {

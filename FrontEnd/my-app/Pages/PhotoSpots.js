@@ -146,8 +146,8 @@ export default function PhotoSpots() {
   const filteredSpots = PHOTO_SPOTS_DATA.filter(spot => {
     const matchesCategory = selectedCategory === 'All' || spot.category === selectedCategory;
     const matchesSearch = spot.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          spot.district.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          spot.nearest_city.toLowerCase().includes(searchQuery.toLowerCase());
+      spot.district.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      spot.nearest_city.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 

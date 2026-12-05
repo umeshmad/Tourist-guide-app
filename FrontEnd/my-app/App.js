@@ -15,6 +15,7 @@ import Sheduler from './Pages/Sheduler';
 import Profile from './Pages/Profile';
 import Search from './Pages/Search';
 import Hotel from './Pages/Hotels';
+import HotelDetails from './Pages/HotelDetails';
 import Attraction from './Pages/Attraction';
 import Resturants from './Pages/Resturants';
 import PhotoSpots from './Pages/PhotoSpots';
@@ -71,6 +72,7 @@ export default function App() {
         <Stack.Screen name="Profile" component={Profile} options={{ headerShown: false }} />
         <Stack.Screen name="Search" component={Search} options={{ headerShown: false }} />
         <Stack.Screen name="Hotels" component={Hotel} options={{ headerShown: false }} />
+        <Stack.Screen name="HotelDetails" component={HotelDetails} options={{ headerShown: false }} />
         <Stack.Screen name="Attraction" component={Attraction} options={{ headerShown: false }} />
         <Stack.Screen name="AttractionDetails" component={AttractionDetails} options={{ headerShown: false }} />
         <Stack.Screen name="Resturants" component={Resturants} options={{ headerShown: false }} />

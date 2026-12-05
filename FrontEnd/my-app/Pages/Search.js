@@ -108,7 +108,15 @@ export default function Search() {
                 );
                 if (!response.ok) throw new Error(`Recommendations request failed (${response.status})`);
                 const data = await response.json();
-                if (isCurrentRequest()) setSuggestions(Array.isArray(data) ? data : []);
+                if (isCurrentRequest()) {
+                    const list = Array.isArray(data) ? data : [];
+                    const sorted = [...list].sort((a, b) => {
+                        const aSug = Boolean(a?.preferenceMatch || (a?.preferenceScore != null && a.preferenceScore > 0));
+                        const bSug = Boolean(b?.preferenceMatch || (b?.preferenceScore != null && b.preferenceScore > 0));
+                        return Number(bSug) - Number(aSug);
+                    });
+                    setSuggestions(sorted);
+                }
             } else {
                 setLocationNotice(locationMessage || 'Enable location access to see places near you.');
             }
@@ -652,75 +660,75 @@ export default function Search() {
                             <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 12 }}>{suggestionError}</Text>
                         ) : suggestions.length > 0 ? (
                             <>
-                            {suggestions[0]?.outsideRadius && (
-                                <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12.5, marginBottom: 10 }}>
-                                    No attractions within {suggestionRadius} km. Showing the closest places instead.
-                                </Text>
-                            )}
-                            {suggestions.map((place, index) => (
-                                <TouchableOpacity
-                                    key={place._id || index}
-                                    style={{ marginBottom: 12 }}
-                                    activeOpacity={0.85}
-                                    onPress={() => handleAttractionTap(place)}
-                                >
-                                    <View style={[
-                                        {
-                                            width: '100%',
-                                            backgroundColor: cardBg,
-                                            borderWidth: 1,
-                                            borderColor,
-                                            borderRadius: 20,
-                                            flexDirection: 'row',
-                                            padding: 12,
-                                            alignItems: 'center',
-                                        },
-                                        !isDark && SHADOWS.card,
-                                    ]}>
-                                        <View style={{ position: 'relative' }}>
-                                            {place.image_url ? (
-                                                <ImageWithFallback
-                                                    source={{ uri: place.image_url }}
-                                                    style={{ width: 64, height: 64, borderRadius: 14 }}
-                                                    resizeMode="cover"
-                                                />
-                                            ) : (
-                                                <View style={{ height: 64, width: 64, borderRadius: 14, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer, justifyContent: 'center', alignItems: 'center' }}>
-                                                    <MaterialIcons name="place" size={26} color={isDark ? '#64748b' : COLORS.outline} />
-                                                </View>
-                                            )}
-                                            {(place.preferenceMatch || (place.preferenceScore != null && place.preferenceScore > 0)) && (
-                                                <View style={{ position: 'absolute', top: 4, left: 4, backgroundColor: COLORS.secondaryContainer, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                                                    <MaterialIcons name="auto-awesome" size={9} color={COLORS.onSecondaryFixed} />
-                                                </View>
-                                            )}
+                                {suggestions[0]?.outsideRadius && (
+                                    <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12.5, marginBottom: 10 }}>
+                                        No attractions within {suggestionRadius} km. Showing the closest places instead.
+                                    </Text>
+                                )}
+                                {suggestions.map((place, index) => (
+                                    <TouchableOpacity
+                                        key={place._id || index}
+                                        style={{ marginBottom: 12 }}
+                                        activeOpacity={0.85}
+                                        onPress={() => handleAttractionTap(place)}
+                                    >
+                                        <View style={[
+                                            {
+                                                width: '100%',
+                                                backgroundColor: cardBg,
+                                                borderWidth: 1,
+                                                borderColor,
+                                                borderRadius: 20,
+                                                flexDirection: 'row',
+                                                padding: 12,
+                                                alignItems: 'center',
+                                            },
+                                            !isDark && SHADOWS.card,
+                                        ]}>
+                                            <View style={{ position: 'relative' }}>
+                                                {place.image_url ? (
+                                                    <ImageWithFallback
+                                                        source={{ uri: place.image_url }}
+                                                        style={{ width: 64, height: 64, borderRadius: 14 }}
+                                                        resizeMode="cover"
+                                                    />
+                                                ) : (
+                                                    <View style={{ height: 64, width: 64, borderRadius: 14, backgroundColor: isDark ? '#1e293b' : COLORS.surfaceContainer, justifyContent: 'center', alignItems: 'center' }}>
+                                                        <MaterialIcons name="place" size={26} color={isDark ? '#64748b' : COLORS.outline} />
+                                                    </View>
+                                                )}
+                                                {(place.preferenceMatch || (place.preferenceScore != null && place.preferenceScore > 0)) && (
+                                                    <View style={{ position: 'absolute', top: 4, left: 4, backgroundColor: COLORS.secondaryContainer, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                                                        <MaterialIcons name="auto-awesome" size={9} color={COLORS.onSecondaryFixed} />
+                                                    </View>
+                                                )}
+                                            </View>
+                                            <View style={{ flex: 1, paddingLeft: 12, justifyContent: 'center' }}>
+                                                <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 15 }} numberOfLines={1}>
+                                                    {place.attraction_name}
+                                                </Text>
+                                                <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginTop: 3 }}>
+                                                    {place.category} · {place.city}
+                                                    {place.distanceKm != null
+                                                        ? ` · ${place.distanceKm} km away${place.outsideRadius ? ` · outside radius` : ''}`
+                                                        : ''}
+                                                </Text>
+                                                {place.preferenceMatch && (
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 }}>
+                                                        <MaterialIcons name="auto-awesome" size={12} color={COLORS.secondary} />
+                                                        <Text style={{ color: COLORS.secondary, fontSize: 11, fontWeight: '700' }}>Suggested for you</Text>
+                                                    </View>
+                                                )}
+                                            </View>
+                                            <View style={{ alignItems: 'center', backgroundColor: isDark ? 'rgba(133,83,0,0.28)' : COLORS.secondaryFixed, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}>
+                                                <MaterialIcons name="star" size={14} color="#F59E0B" />
+                                                <Text style={{ color: isDark ? COLORS.secondaryFixedDim : COLORS.onSecondaryFixed, fontWeight: '800', fontSize: 12, marginTop: 1 }}>
+                                                    {place.rating || 'N/A'}
+                                                </Text>
+                                            </View>
                                         </View>
-                                        <View style={{ flex: 1, paddingLeft: 12, justifyContent: 'center' }}>
-                                            <Text style={{ color: isDark ? '#fff' : COLORS.onSurface, fontWeight: '800', fontSize: 15 }} numberOfLines={1}>
-                                                {place.attraction_name}
-                                            </Text>
-                                            <Text style={{ color: isDark ? '#94a3b8' : COLORS.onSurfaceVariant, fontSize: 12, marginTop: 3 }}>
-                                                {place.category} · {place.city}
-                                                {place.distanceKm != null
-                                                    ? ` · ${place.distanceKm} km away${place.outsideRadius ? ` · outside radius` : ''}`
-                                                    : ''}
-                                            </Text>
-                                            {place.preferenceMatch && (
-                                                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 }}>
-                                                    <MaterialIcons name="auto-awesome" size={12} color={COLORS.secondary} />
-                                                    <Text style={{ color: COLORS.secondary, fontSize: 11, fontWeight: '700' }}>Suggested for you</Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                        <View style={{ alignItems: 'center', backgroundColor: isDark ? 'rgba(133,83,0,0.28)' : COLORS.secondaryFixed, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}>
-                                            <MaterialIcons name="star" size={14} color="#F59E0B" />
-                                            <Text style={{ color: isDark ? COLORS.secondaryFixedDim : COLORS.onSecondaryFixed, fontWeight: '800', fontSize: 12, marginTop: 1 }}>
-                                                {place.rating || 'N/A'}
-                                            </Text>
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-                            ))}
+                                    </TouchableOpacity>
+                                ))}
                             </>
                         ) : usingCurrentLocation ? (
                             <Text style={{ color: isDark ? '#94a3b8' : COLORS.outline, fontSize: 13, paddingVertical: 12 }}>
