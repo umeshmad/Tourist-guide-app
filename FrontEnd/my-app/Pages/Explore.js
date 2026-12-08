@@ -8,11 +8,15 @@ import {
   TouchableOpacity,
   Alert,
   Linking,
+  Modal,
   TextInput,
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { WebView } from "react-native-webview";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as WebBrowser from "expo-web-browser";
+import * as Location from "expo-location";
 import { useColorScheme } from "nativewind";
 import { useNavigation } from "@react-navigation/native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -37,6 +41,89 @@ const VIBE_CHIPS = [
   { label: "Cultural Heritage", icon: "temple-buddhist", route: "Attraction", search: "Temple" },
   { label: "Hiking", icon: "hiking", route: "PhotoSpots" },
 ];
+
+const SUGGESTED_TRAIN_ROUTES = [
+  {
+    key: "coastal",
+    label: "Coastal Side",
+    subtitle: "Colombo Fort → Galle",
+    from: "Colombo Fort",
+    to: "Galle",
+    trainClass: "2nd Class",
+    icon: "beach-access",
+  },
+  {
+    key: "ella",
+    label: "Ella Side",
+    subtitle: "Colombo Fort → Ella",
+    from: "Colombo Fort",
+    to: "Ella",
+    trainClass: "1st Class",
+    icon: "landscape",
+  },
+  {
+    key: "hill",
+    label: "Hill Side",
+    subtitle: "Colombo Fort → Nanuoya",
+    from: "Colombo Fort",
+    to: "Nanuoya",
+    trainClass: "2nd Class",
+    icon: "terrain",
+  },
+];
+
+const PREDEFINED_ROUTES = [
+  {
+    key: "coastal-ride",
+    tag: "Coastal Side",
+    icon: "waves",
+    title: "Coastal Side Ride: Colombo ➔ Galle",
+    description: "Ride along golden beaches, ocean surf, and historic coastal fortresses.",
+    duration: "2.5 Hrs",
+    image: STITCH_IMAGES.dalawellaBeach,
+    stops: ["Colombo", "Galle"],
+    routeCities: ["Colombo", "Mount Lavinia", "Kalutara", "Bentota", "Kosgoda", "Ambalangoda", "Hikkaduwa", "Galle", "Unawatuna"],
+  },
+  {
+    key: "hill-ride",
+    tag: "Hill Side",
+    icon: "terrain",
+    title: "Hill Side Ride: Colombo ➔ Nuwara Eliya",
+    description: "Wind through misty tea plantations, waterfalls, and cool mountain peaks.",
+    duration: "6.5 Hrs",
+    image: STITCH_IMAGES.mistyTeaWallpaper,
+    stops: ["Colombo", "Nuwara Eliya"],
+    routeCities: ["Colombo", "Pinnawala", "Kandy", "Peradeniya", "Gampola", "Ramboda", "Nuwara Eliya"],
+  },
+  {
+    key: "ella-ride",
+    tag: "Ella Side",
+    icon: "landscape",
+    title: "Ella Mountain Ride: Colombo ➔ Ella",
+    description: "Cross the iconic Nine Arch Bridge, cloud forests, and scenic tea valleys.",
+    duration: "9 Hrs",
+    image: STITCH_IMAGES.pidurangala,
+    stops: ["Colombo", "Ella"],
+    routeCities: ["Colombo", "Kandy", "Nanuoya", "Hatton", "Haputale", "Bandarawela", "Ella"],
+  },
+  {
+    key: "heritage-ride",
+    tag: "Heritage Side",
+    icon: "temple-buddhist",
+    title: "Cultural Triangle: Colombo ➔ Sigiriya",
+    description: "Explore ancient rock fortresses, cave temples, and royal heritage sites.",
+    duration: "4.5 Hrs",
+    image: STITCH_IMAGES.sigiriya,
+    stops: ["Colombo", "Sigiriya"],
+    routeCities: ["Colombo", "Kurunegala", "Matale", "Dambulla", "Sigiriya", "Habarana", "Polonnaruwa"],
+  },
+];
+
+const getTomorrowIso = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
 
 const FESTIVALS = [
   {
@@ -141,6 +228,327 @@ export default function Explore() {
   const [downloadingOffline, setDownloadingOffline] = useState(false);
   const [showOfflineModal, setShowOfflineModal] = useState(false);
 
+  // Pravesha.lk Train Booking state
+  const [selectedTrainRoute, setSelectedTrainRoute] = useState(null);
+  const [trainFrom, setTrainFrom] = useState("");
+  const [trainTo, setTrainTo] = useState("");
+  const [trainDate, setTrainDate] = useState(getTomorrowIso());
+  const [trainPassengers, setTrainPassengers] = useState("1");
+  const [trainClass, setTrainClass] = useState("2nd Class");
+  const [showPraveshaModal, setShowPraveshaModal] = useState(false);
+  const [showBusBookingModal, setShowBusBookingModal] = useState(false);
+  const [busFrom, setBusFrom] = useState("");
+  const [busTo, setBusTo] = useState("");
+  const [busDate, setBusDate] = useState(getTomorrowIso());
+  const [busNearestInfo, setBusNearestInfo] = useState(null);
+  const [busLocating, setBusLocating] = useState(false);
+  const praveshaWebRef = React.useRef(null);
+
+  const buildPraveshaAutofillScript = (fromStation, toStation, passengers, selectedClass) => {
+    const f = JSON.stringify(fromStation || "");
+    const t = JSON.stringify(toStation || "");
+    const pCount = Math.max(1, parseInt(passengers, 10) || 1);
+    const classMap = {
+      "1st Class": "First Class",
+      "2nd Class": "Second Class",
+      "3rd Class": "Third Class",
+    };
+    const clsName = JSON.stringify(classMap[selectedClass] || "Second Class");
+
+    return `
+      (function() {
+        var fromName = ${f};
+        var toName = ${t};
+        var adultsNeeded = ${pCount};
+        var targetClass = ${clsName};
+
+        function setReactInput(el, val) {
+          if (!el) return;
+          var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+          setter.call(el, val);
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function findFieldInput(labelText) {
+          var labels = Array.from(document.querySelectorAll('label'));
+          for (var i = 0; i < labels.length; i++) {
+            if ((labels[i].textContent || '').trim().toLowerCase() === labelText.toLowerCase()) {
+              var parent = labels[i].parentElement;
+              var inp = parent ? parent.querySelector('input') : null;
+              if (inp && inp.offsetParent !== null) return inp;
+            }
+          }
+          return null;
+        }
+
+        function pickStation(labelText, stationName, cb) {
+          if (!stationName) { if (cb) cb(); return; }
+          var inp = findFieldInput(labelText);
+          if (!inp || inp.disabled) {
+            setTimeout(function() { pickStation(labelText, stationName, cb); }, 350);
+            return;
+          }
+          inp.click();
+          inp.focus();
+          setTimeout(function() {
+            var active = document.activeElement;
+            if (active && active.tagName === 'INPUT' && !active.disabled) {
+              setReactInput(active, stationName);
+            } else {
+              setReactInput(inp, stationName);
+            }
+            setTimeout(function() {
+              var lower = stationName.toLowerCase();
+              var candidates = Array.from(document.querySelectorAll('li, button, [role="option"], div[class*="cursor-pointer"]')).filter(function(el) {
+                return el.offsetParent !== null;
+              });
+              var exact = candidates.find(function(el) {
+                var txt = (el.textContent || '').trim().toLowerCase();
+                var clean = txt.split('(')[0].trim();
+                return txt === lower || clean === lower;
+              });
+              var target = exact || candidates.find(function(el) {
+                var txt = (el.textContent || '').trim().toLowerCase();
+                if (txt.length >= 48) return false;
+                var words = txt.split(/[^a-z0-9]+/);
+                return words.indexOf(lower) !== -1 || txt.indexOf(lower + ' ') === 0;
+              });
+              if (target) target.click();
+              setTimeout(function() { if (cb) cb(); }, 350);
+            }, 550);
+          }, 250);
+        }
+
+        function pickPassengersAndClass() {
+          var pInp = findFieldInput('Passengers & Class');
+          if (!pInp) return;
+          pInp.click();
+          setTimeout(function() {
+            var allBtns = Array.from(document.querySelectorAll('button')).filter(function(b) {
+              return b.offsetParent !== null;
+            });
+            var plusBtns = allBtns.filter(function(b) {
+              var t = (b.textContent || '').trim();
+              var aria = (b.getAttribute('aria-label') || '').toLowerCase();
+              return t === '+' || aria.indexOf('increase') !== -1 || aria.indexOf('add adult') !== -1;
+            });
+            var adultPlus = plusBtns[0];
+            if (adultPlus) {
+              for (var i = 0; i < adultsNeeded; i++) {
+                adultPlus.click();
+              }
+            }
+
+            var classCandidates = Array.from(document.querySelectorAll('button, label, div[class*="cursor-pointer"], span')).filter(function(el) {
+              return el.offsetParent !== null;
+            });
+            var clsEl = classCandidates.find(function(el) {
+              return (el.textContent || '').trim().toLowerCase() === targetClass.toLowerCase();
+            }) || classCandidates.find(function(el) {
+              return (el.textContent || '').trim().toLowerCase().indexOf(targetClass.toLowerCase()) !== -1 && (el.textContent || '').length < 30;
+            });
+            if (clsEl) clsEl.click();
+
+            setTimeout(function() {
+              var confirmBtn = Array.from(document.querySelectorAll('button')).find(function(b) {
+                if (b.offsetParent === null) return false;
+                var t = (b.textContent || '').trim().toLowerCase();
+                return t === 'confirm' || t === 'done' || t === 'apply' || t === 'ok';
+              });
+              if (confirmBtn) confirmBtn.click();
+            }, 250);
+          }, 450);
+        }
+
+        function startFill() {
+          var testInp = findFieldInput('From');
+          if (!testInp || testInp.disabled) {
+            setTimeout(startFill, 400);
+            return;
+          }
+          pickStation('From', fromName, function() {
+            pickStation('To', toName, function() {
+              pickPassengersAndClass();
+            });
+          });
+        }
+        setTimeout(startFill, 600);
+      })();
+      true;
+    `;
+  };
+
+  const applyTrainSuggestion = (routeItem) => {
+    setSelectedTrainRoute(routeItem.key);
+    setTrainFrom(routeItem.from);
+    setTrainTo(routeItem.to);
+    setTrainClass(routeItem.trainClass);
+    if (!trainDate.trim()) setTrainDate(getTomorrowIso());
+    if (!trainPassengers.trim()) setTrainPassengers("1");
+  };
+
+  const openPraveshaBooking = () => {
+    setShowPraveshaModal(true);
+  };
+
+  const SL_BUS_TOWNS = [
+    { name: "Colombo", lat: 6.9344, lng: 79.8528 },
+    { name: "Panadura", lat: 6.7132, lng: 79.9026 },
+    { name: "Kalutara", lat: 6.5854, lng: 79.9607 },
+    { name: "Bentota", lat: 6.4259, lng: 79.9957 },
+    { name: "Ambalangoda", lat: 6.2355, lng: 80.0538 },
+    { name: "Hikkaduwa", lat: 6.1395, lng: 80.1063 },
+    { name: "Galle", lat: 6.0535, lng: 80.2210 },
+    { name: "Matara", lat: 5.9549, lng: 80.5550 },
+    { name: "Gampaha", lat: 7.0873, lng: 79.9924 },
+    { name: "Kegalle", lat: 7.2513, lng: 80.3464 },
+    { name: "Kandy", lat: 7.2906, lng: 80.6337 },
+    { name: "Nuwara Eliya", lat: 6.9497, lng: 80.7891 },
+    { name: "Badulla", lat: 6.9934, lng: 81.0550 },
+    { name: "Ella", lat: 6.8667, lng: 81.0466 },
+    { name: "Kurunegala", lat: 7.4863, lng: 80.3647 },
+    { name: "Dambulla", lat: 7.8742, lng: 80.6511 },
+    { name: "Anuradhapura", lat: 8.3114, lng: 80.4037 },
+    { name: "Ratnapura", lat: 6.6828, lng: 80.3992 },
+  ];
+
+  const getDistanceKm = (lat1, lon1, lat2, lon2) => {
+    const toRad = (v) => (v * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  const useCurrentLocationForBus = async () => {
+    try {
+      setBusLocating(true);
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission Required", "Please allow location access to find your nearest bus town.");
+        return;
+      }
+      let pos = null;
+      try {
+        pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      } catch (_) {
+        pos = await Location.getLastKnownPositionAsync();
+      }
+      if (!pos?.coords) {
+        Alert.alert("Location Error", "Could not detect your current location.");
+        return;
+      }
+      const { latitude, longitude } = pos.coords;
+
+      let nearest = SL_BUS_TOWNS[0];
+      let minDist = Infinity;
+      for (const town of SL_BUS_TOWNS) {
+        const d = getDistanceKm(latitude, longitude, town.lat, town.lng);
+        if (d < minDist) {
+          minDist = d;
+          nearest = town;
+        }
+      }
+
+      setBusFrom(nearest.name);
+      setBusNearestInfo({ town: nearest.name, distanceKm: minDist });
+    } catch (err) {
+      Alert.alert("Location Error", "Could not detect your current location.");
+    } finally {
+      setBusLocating(false);
+    }
+  };
+
+  const openBusBooking = () => {
+    if (busNearestInfo) {
+      Alert.alert(
+        "Boarding Town Notice",
+        `Your nearest bus town is ${busNearestInfo.town} (~${busNearestInfo.distanceKm.toFixed(1)} km away). Please go to ${busNearestInfo.town} to get on the bus.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Continue to SLTB eSeat", onPress: () => setShowBusBookingModal(true) },
+        ]
+      );
+      return;
+    }
+    setShowBusBookingModal(true);
+  };
+
+  const openPredefinedRoute = async (routeItem) => {
+    try {
+      setLoading(true);
+      const res = await fetch(`${BASE_URL}/Attraction`);
+      const allPlaces = await res.json();
+      if (!res.ok || !Array.isArray(allPlaces) || allPlaces.length === 0) {
+        Alert.alert("No places found", "Could not load predefined places from the database.");
+        return;
+      }
+
+      const routeCities = (routeItem.routeCities || routeItem.stops || ["Colombo", "Galle"]).map((c) =>
+        c.toLowerCase()
+      );
+
+      // Pick top-rated predefined places per city along the route, ensuring at least 20 places when available
+      const MIN_TOTAL = 20;
+      const MAX_TOTAL = 25;
+      const MAX_PER_CITY = 4;
+      const selected = [];
+      const seenIds = new Set();
+      const allRouteMatches = [];
+
+      for (const cityLower of routeCities) {
+        const cityMatches = allPlaces
+          .filter((p) => {
+            const pCity = (p.city || "").toLowerCase();
+            return pCity.includes(cityLower) || cityLower.includes(pCity);
+          })
+          .sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+
+        allRouteMatches.push(...cityMatches);
+
+        let addedForCity = 0;
+        for (const place of cityMatches) {
+          const id = place._id || place.attraction_name;
+          if (seenIds.has(id)) continue;
+          seenIds.add(id);
+          selected.push(place);
+          addedForCity++;
+          if (addedForCity >= MAX_PER_CITY || selected.length >= MAX_TOTAL) break;
+        }
+        if (selected.length >= MAX_TOTAL) break;
+      }
+
+      if (selected.length < MIN_TOTAL) {
+        allRouteMatches.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+        for (const place of allRouteMatches) {
+          const id = place._id || place.attraction_name;
+          if (seenIds.has(id)) continue;
+          seenIds.add(id);
+          selected.push(place);
+          if (selected.length >= MIN_TOTAL) break;
+        }
+      }
+
+      if (selected.length === 0) {
+        Alert.alert("No places found", "No predefined places found along this route.");
+        return;
+      }
+
+      navigation.navigate("Attraction", {
+        routePlaces: selected,
+        routeTitle: routeItem.title,
+      });
+    } catch (err) {
+      Alert.alert("Error", "Could not load places along this route.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadOfflinePackInfo().then((info) => {
       if (info) setOfflinePackInfo(info);
@@ -236,8 +644,9 @@ export default function Explore() {
     return () => unsubscribe();
   }, []);
 
-  const handleRouteSearch = async () => {
-    const validStops = stops.map((s) => s.trim()).filter(Boolean);
+  const handleRouteSearch = async (overrideStops) => {
+    const sourceStops = Array.isArray(overrideStops) ? overrideStops : stops;
+    const validStops = sourceStops.map((s) => s.trim()).filter(Boolean);
     if (validStops.length < 2) {
       Alert.alert("Missing info", "Please enter at least a starting point and a destination.");
       return;
@@ -713,7 +1122,7 @@ export default function Explore() {
               </View>
 
               <TouchableOpacity
-                onPress={() => Linking.openURL("https://seatreservation.railway.gov.lk/")}
+                onPress={openPraveshaBooking}
                 activeOpacity={0.85}
                 style={[
                   {
@@ -730,73 +1139,410 @@ export default function Explore() {
               >
                 <MaterialIcons name="train" size={20} color="#ffffff" />
                 <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "700" }}>
-                  Check Train Booking Info & Timetable
+                  Book Train on Pravesha.lk
                 </Text>
               </TouchableOpacity>
+
+              {/* Pravesha.lk Interactive Train Booking & Suggested Routes */}
+              <View
+                style={{
+                  backgroundColor: isDark ? "rgba(15,23,42,0.72)" : "rgba(248,250,252,0.95)",
+                  borderRadius: 18,
+                  borderWidth: 1,
+                  borderColor: isDark ? "rgba(255,255,255,0.08)" : COLORS.outlineVariant,
+                  padding: 14,
+                  gap: 10,
+                }}
+              >
+                <View className="flex-row items-center justify-between">
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: isDark ? "#F8FAFC" : COLORS.onSurface }}>
+                    Suggested Train Routes
+                  </Text>
+                  <Text style={{ fontSize: 10.5, fontWeight: "700", color: COLORS.primary }}>
+                    Tap to auto-fill
+                  </Text>
+                </View>
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {SUGGESTED_TRAIN_ROUTES.map((item) => {
+                    const active = selectedTrainRoute === item.key;
+                    return (
+                      <TouchableOpacity
+                        key={item.key}
+                        onPress={() => applyTrainSuggestion(item)}
+                        activeOpacity={0.85}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 9,
+                          borderRadius: 14,
+                          backgroundColor: active ? COLORS.primary : (isDark ? "#1E293B" : "#FFFFFF"),
+                          borderWidth: 1,
+                          borderColor: active ? COLORS.primary : (isDark ? "rgba(255,255,255,0.1)" : COLORS.outlineVariant),
+                          minWidth: 140,
+                        }}
+                      >
+                        <View className="flex-row items-center gap-1.5">
+                          <MaterialIcons name={item.icon} size={15} color={active ? "#fff" : COLORS.primary} />
+                          <Text style={{ fontSize: 12, fontWeight: "800", color: active ? "#fff" : (isDark ? "#F8FAFC" : COLORS.onSurface) }}>
+                            {item.label}
+                          </Text>
+                        </View>
+                        <Text style={{ fontSize: 10.5, color: active ? "rgba(255,255,255,0.88)" : COLORS.outline, marginTop: 3 }}>
+                          {item.subtitle}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: COLORS.outline, marginBottom: 3 }}>FROM STATION</Text>
+                    <TextInput
+                      value={trainFrom}
+                      onChangeText={(v) => { setTrainFrom(v); setSelectedTrainRoute(null); }}
+                      placeholder="e.g. Colombo Fort"
+                      placeholderTextColor={COLORS.outline}
+                      style={{
+                        backgroundColor: isDark ? "#1E293B" : "#FFFFFF",
+                        borderRadius: 10,
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        fontSize: 12.5,
+                        color: isDark ? "#fff" : COLORS.onSurface,
+                        borderWidth: 1,
+                        borderColor: isDark ? "rgba(255,255,255,0.08)" : COLORS.outlineVariant,
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: COLORS.outline, marginBottom: 3 }}>TO STATION</Text>
+                    <TextInput
+                      value={trainTo}
+                      onChangeText={(v) => { setTrainTo(v); setSelectedTrainRoute(null); }}
+                      placeholder="e.g. Ella"
+                      placeholderTextColor={COLORS.outline}
+                      style={{
+                        backgroundColor: isDark ? "#1E293B" : "#FFFFFF",
+                        borderRadius: 10,
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        fontSize: 12.5,
+                        color: isDark ? "#fff" : COLORS.onSurface,
+                        borderWidth: 1,
+                        borderColor: isDark ? "rgba(255,255,255,0.08)" : COLORS.outlineVariant,
+                      }}
+                    />
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <View style={{ flex: 1.2 }}>
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: COLORS.outline, marginBottom: 3 }}>DATE</Text>
+                    <TextInput
+                      value={trainDate}
+                      onChangeText={setTrainDate}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={COLORS.outline}
+                      style={{
+                        backgroundColor: isDark ? "#1E293B" : "#FFFFFF",
+                        borderRadius: 10,
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        fontSize: 12.5,
+                        color: isDark ? "#fff" : COLORS.onSurface,
+                        borderWidth: 1,
+                        borderColor: isDark ? "rgba(255,255,255,0.08)" : COLORS.outlineVariant,
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 0.8 }}>
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: COLORS.outline, marginBottom: 3 }}>PASSENGERS</Text>
+                    <TextInput
+                      value={trainPassengers}
+                      onChangeText={setTrainPassengers}
+                      keyboardType="number-pad"
+                      placeholder="1"
+                      placeholderTextColor={COLORS.outline}
+                      style={{
+                        backgroundColor: isDark ? "#1E293B" : "#FFFFFF",
+                        borderRadius: 10,
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        fontSize: 12.5,
+                        color: isDark ? "#fff" : COLORS.onSurface,
+                        borderWidth: 1,
+                        borderColor: isDark ? "rgba(255,255,255,0.08)" : COLORS.outlineVariant,
+                      }}
+                    />
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  {["1st Class", "2nd Class", "3rd Class"].map((cls) => {
+                    const active = trainClass === cls;
+                    return (
+                      <TouchableOpacity
+                        key={cls}
+                        onPress={() => setTrainClass(cls)}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 7,
+                          borderRadius: 999,
+                          alignItems: "center",
+                          backgroundColor: active ? COLORS.tertiary : (isDark ? "#1E293B" : "#FFFFFF"),
+                          borderWidth: 1,
+                          borderColor: active ? COLORS.tertiary : (isDark ? "rgba(255,255,255,0.08)" : COLORS.outlineVariant),
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#fff" : (isDark ? "#CBD5E1" : COLORS.onSurface) }}>
+                          {cls}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <TouchableOpacity
+                  onPress={openPraveshaBooking}
+                  activeOpacity={0.88}
+                  style={{
+                    backgroundColor: COLORS.tertiary,
+                    borderRadius: 14,
+                    paddingVertical: 12,
+                    paddingHorizontal: 14,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    marginTop: 2,
+                  }}
+                >
+                  <MaterialIcons name="open-in-new" size={17} color="#ffffff" />
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    style={{ color: "#ffffff", fontSize: 12.5, fontWeight: "800", flexShrink: 1 }}
+                  >
+                    {trainFrom && trainTo
+                      ? `Continue to Pravesha.lk (${trainFrom} → ${trainTo})`
+                      : "Continue to Pravesha.lk"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 
-          {/* Secondary Route Card: Coastal Line */}
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => navigation.navigate("Attraction", { search: "Galle" })}
+          {/* SLTB eSeat Bus Booking Section */}
+          <View
             style={[
               {
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                padding: 14,
-                borderRadius: 20,
-                backgroundColor: isDark ? "rgba(30,41,59,0.88)" : "rgba(255,255,255,0.88)",
+                backgroundColor: isDark ? "#161E2E" : COLORS.surfaceContainerLowest,
+                borderRadius: 24,
+                padding: 18,
                 borderWidth: 1,
-                borderColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.85)",
+                borderColor: isDark ? "rgba(255,255,255,0.08)" : COLORS.outlineVariant,
+                gap: 12,
               },
               SHADOWS.card,
             ]}
           >
-            <View style={{ width: 92, height: 92, borderRadius: 14, overflow: "hidden", position: "relative" }}>
-              <Image source={STITCH_IMAGES.dalawellaBeach} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <View
                 style={{
-                  position: "absolute",
-                  bottom: 5,
-                  left: 5,
-                  backgroundColor: "rgba(19, 27, 46, 0.72)",
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                  borderRadius: 6,
+                  width: 40,
+                  height: 40,
+                  borderRadius: 14,
+                  backgroundColor: isDark ? "rgba(20,184,166,0.18)" : "#CCFBF1",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
-                <Text style={{ fontSize: 10, fontWeight: "700", color: "#ffffff" }}>2.5 Hrs</Text>
+                <MaterialIcons name="directions-bus" size={22} color={isDark ? "#2DD4BF" : "#0F766E"} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 16, fontWeight: "800", color: isDark ? "#FFFFFF" : COLORS.onSurface }}>
+                  SLTB eSeat Bus Booking
+                </Text>
+                <Text style={{ fontSize: 12, color: isDark ? "#94A3B8" : COLORS.onSurfaceVariant }}>
+                  Reserve highway & intercity SLTB bus seats online
+                </Text>
               </View>
             </View>
 
-            <View className="flex-1">
-              <View className="flex-row items-center gap-1">
-                <MaterialIcons name="waves" size={14} color={COLORS.secondary} />
-                <Text style={{ fontSize: 10, fontWeight: "700", color: COLORS.secondary, textTransform: "uppercase" }}>
-                  Ocean Rails
+            <View style={{ gap: 10 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: isDark ? "#CBD5E1" : COLORS.onSurfaceVariant }}>
+                  From Town
                 </Text>
-              </View>
-              <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "700", color: isDark ? "#F8FAFC" : COLORS.onSurface, marginTop: 2 }}>
-                Coastal Line: Colombo ➔ Galle
-              </Text>
-              <Text numberOfLines={2} style={{ fontSize: 12, color: isDark ? "#94A3B8" : COLORS.onSurfaceVariant, marginTop: 2 }}>
-                Ride inches away from breaking ocean surf and seaside colonial fortresses.
-              </Text>
-              <View className="flex-row items-center justify-between mt-2">
-                <Text style={{ fontSize: 12, fontWeight: "700", color: isDark ? COLORS.primaryFixedDim : COLORS.primaryContainer }}>
-                  From $6.50
-                </Text>
-                <View className="flex-row items-center">
-                  <Text style={{ fontSize: 11, fontWeight: "700", color: isDark ? COLORS.primaryFixedDim : COLORS.primaryContainer }}>
-                    View Route
+                <TouchableOpacity
+                  onPress={useCurrentLocationForBus}
+                  disabled={busLocating}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+                >
+                  <MaterialIcons name="my-location" size={14} color={isDark ? "#2DD4BF" : "#0F766E"} />
+                  <Text style={{ fontSize: 11.5, fontWeight: "700", color: isDark ? "#2DD4BF" : "#0F766E" }}>
+                    {busLocating ? "Locating..." : "Use Current Location"}
                   </Text>
-                  <MaterialIcons name="chevron-right" size={15} color={COLORS.primaryContainer} />
+                </TouchableOpacity>
+              </View>
+              <TextInput
+                value={busFrom}
+                onChangeText={(text) => {
+                  setBusFrom(text);
+                  if (busNearestInfo && text !== busNearestInfo.town) {
+                    setBusNearestInfo(null);
+                  }
+                }}
+                placeholder="e.g., Colombo"
+                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                style={{
+                  backgroundColor: isDark ? "#0F172A" : "#F8FAFC",
+                  borderWidth: 1,
+                  borderColor: isDark ? "rgba(255,255,255,0.12)" : "#E2E8F0",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  color: isDark ? "#FFFFFF" : COLORS.onSurface,
+                }}
+              />
+              {busNearestInfo ? (
+                <Text style={{ fontSize: 11.5, color: isDark ? "#2DD4BF" : "#0F766E", fontWeight: "600" }}>
+                  Nearest bus town: {busNearestInfo.town} (~{busNearestInfo.distanceKm.toFixed(1)} km away)
+                </Text>
+              ) : null}
+
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: isDark ? "#CBD5E1" : COLORS.onSurfaceVariant }}>
+                    To Town
+                  </Text>
+                  <TextInput
+                    value={busTo}
+                    onChangeText={setBusTo}
+                    placeholder="e.g., Galle"
+                    placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                    style={{
+                      backgroundColor: isDark ? "#0F172A" : "#F8FAFC",
+                      borderWidth: 1,
+                      borderColor: isDark ? "rgba(255,255,255,0.12)" : "#E2E8F0",
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      fontSize: 13,
+                      color: isDark ? "#FFFFFF" : COLORS.onSurface,
+                    }}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: isDark ? "#CBD5E1" : COLORS.onSurfaceVariant }}>
+                    Travel Date
+                  </Text>
+                  <TextInput
+                    value={busDate}
+                    onChangeText={setBusDate}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                    style={{
+                      backgroundColor: isDark ? "#0F172A" : "#F8FAFC",
+                      borderWidth: 1,
+                      borderColor: isDark ? "rgba(255,255,255,0.12)" : "#E2E8F0",
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      fontSize: 13,
+                      color: isDark ? "#FFFFFF" : COLORS.onSurface,
+                    }}
+                  />
                 </View>
               </View>
             </View>
-          </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={openBusBooking}
+              activeOpacity={0.85}
+              style={[
+                {
+                  backgroundColor: isDark ? "#0F766E" : "#0F766E",
+                  borderRadius: 16,
+                  paddingVertical: 14,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                },
+                SHADOWS.subtle,
+              ]}
+            >
+              <MaterialIcons name="directions-bus" size={20} color="#ffffff" />
+              <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "700" }}>
+                Book Bus on SLTB eSeat
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Pre-Defined Scenic Routes */}
+          <View style={{ gap: 12 }}>
+            {PREDEFINED_ROUTES.map((routeItem) => (
+              <TouchableOpacity
+                key={routeItem.key}
+                activeOpacity={0.88}
+                onPress={() => openPredefinedRoute(routeItem)}
+                style={[
+                  {
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: 14,
+                    borderRadius: 20,
+                    backgroundColor: isDark ? "rgba(30,41,59,0.88)" : "rgba(255,255,255,0.88)",
+                    borderWidth: 1,
+                    borderColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.85)",
+                  },
+                  SHADOWS.card,
+                ]}
+              >
+                <View style={{ width: 92, height: 92, borderRadius: 14, overflow: "hidden", position: "relative" }}>
+                  <Image source={routeItem.image} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                  <View
+                    style={{
+                      position: "absolute",
+                      bottom: 5,
+                      left: 5,
+                      backgroundColor: "rgba(19, 27, 46, 0.72)",
+                      paddingHorizontal: 6,
+                      paddingVertical: 2,
+                      borderRadius: 6,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: "#ffffff" }}>{routeItem.duration}</Text>
+                  </View>
+                </View>
+
+                <View className="flex-1">
+                  <View className="flex-row items-center gap-1">
+                    <MaterialIcons name={routeItem.icon} size={14} color={COLORS.secondary} />
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: COLORS.secondary, textTransform: "uppercase" }}>
+                      {routeItem.tag}
+                    </Text>
+                  </View>
+                  <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: "700", color: isDark ? "#F8FAFC" : COLORS.onSurface, marginTop: 2 }}>
+                    {routeItem.title}
+                  </Text>
+                  <Text numberOfLines={2} style={{ fontSize: 12, color: isDark ? "#94A3B8" : COLORS.onSurfaceVariant, marginTop: 2 }}>
+                    {routeItem.description}
+                  </Text>
+                  <View className="flex-row items-center justify-end mt-2">
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: isDark ? COLORS.primaryFixedDim : COLORS.primaryContainer }}>
+                      View Route
+                    </Text>
+                    <MaterialIcons name="chevron-right" size={15} color={COLORS.primaryContainer} />
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
 
           {/* Interactive Route Stop Finder */}
           <View
@@ -1328,6 +2074,125 @@ export default function Explore() {
           isDark={isDark}
           onPackUpdated={(info) => setOfflinePackInfo(info)}
         />
+
+        {/* Pravesha.lk In-App WebView Modal with Route Auto-Fill */}
+        <Modal
+          visible={showPraveshaModal}
+          animationType="slide"
+          onRequestClose={() => setShowPraveshaModal(false)}
+        >
+          <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? "#0F172A" : "#FFFFFF" }} edges={["top", "bottom"]}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderBottomWidth: 1,
+                borderBottomColor: isDark ? "rgba(255,255,255,0.1)" : "#E2E8F0",
+              }}
+            >
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={{ fontSize: 15, fontWeight: "800", color: isDark ? "#fff" : COLORS.onSurface }} numberOfLines={1}>
+                  Pravesha.lk Train Booking
+                </Text>
+                {(trainFrom || trainTo) ? (
+                  <Text style={{ fontSize: 11.5, color: COLORS.primary, fontWeight: "700" }} numberOfLines={1}>
+                    {trainFrom || "Any"} → {trainTo || "Any"} · {trainClass}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                {(trainFrom || trainTo) ? (
+                  <TouchableOpacity
+                    onPress={() => praveshaWebRef.current?.injectJavaScript(buildPraveshaAutofillScript(trainFrom, trainTo, trainPassengers, trainClass))}
+                    style={{
+                      backgroundColor: COLORS.primaryFixed,
+                      paddingHorizontal: 11,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "800", color: COLORS.primary }}>Auto-Fill</Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  onPress={() => setShowPraveshaModal(false)}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: isDark ? "#1E293B" : COLORS.surfaceContainerLow,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <MaterialIcons name="close" size={20} color={isDark ? "#fff" : COLORS.onSurface} />
+                </TouchableOpacity>
+              </View>
+            </View>
+            <WebView
+              ref={praveshaWebRef}
+              source={{ uri: "https://www.pravesha.lk/en" }}
+              javaScriptEnabled
+              domStorageEnabled
+              onLoadEnd={() => {
+                praveshaWebRef.current?.injectJavaScript(buildPraveshaAutofillScript(trainFrom, trainTo, trainPassengers, trainClass));
+              }}
+              style={{ flex: 1 }}
+            />
+          </SafeAreaView>
+        </Modal>
+
+        {/* SLTB eSeat Bus Booking In-App WebView Modal */}
+        <Modal
+          visible={showBusBookingModal}
+          animationType="slide"
+          onRequestClose={() => setShowBusBookingModal(false)}
+        >
+          <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? "#0F172A" : "#FFFFFF" }} edges={["top", "bottom"]}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderBottomWidth: 1,
+                borderBottomColor: isDark ? "rgba(255,255,255,0.1)" : "#E2E8F0",
+              }}
+            >
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={{ fontSize: 15, fontWeight: "800", color: isDark ? "#fff" : COLORS.onSurface }} numberOfLines={1}>
+                  SLTB eSeat Bus Booking
+                </Text>
+                <Text style={{ fontSize: 11.5, color: COLORS.primary, fontWeight: "700" }} numberOfLines={1}>
+                  {(busFrom || busTo) ? `${busFrom || "Any"} → ${busTo || "Any"} · ${busDate}` : "sltb.eseat.lk"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowBusBookingModal(false)}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: isDark ? "#1E293B" : COLORS.surfaceContainerLow,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <MaterialIcons name="close" size={20} color={isDark ? "#fff" : COLORS.onSurface} />
+              </TouchableOpacity>
+            </View>
+            <WebView
+              source={{ uri: "https://sltb.eseat.lk/" }}
+              javaScriptEnabled
+              domStorageEnabled
+              style={{ flex: 1 }}
+            />
+          </SafeAreaView>
+        </Modal>
       </SafeAreaView>
     </SafeAreaProvider>
   );

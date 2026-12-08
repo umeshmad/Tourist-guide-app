@@ -647,15 +647,19 @@ export default function Attraction() {
         } catch (err) { }
     }, []);
 
+    const routePlacesParam = Route.params?.routePlaces;
+
     useEffect(() => {
-        if (selectedPlace) {
+        if (Array.isArray(routePlacesParam) && routePlacesParam.length > 0) {
+            setAttraction(routePlacesParam);
+        } else if (selectedPlace) {
             const places = Array.isArray(selectedPlace) ? selectedPlace : [selectedPlace];
             setAttraction(places);
             setExpandId(places[0]?._id);
         } else {
             fetchAttraction();
         }
-    }, [selectedPlace, search, selected]);
+    }, [routePlacesParam, selectedPlace, search, selected]);
 
     useEffect(() => {
         if (Route.params?.search !== undefined) {
@@ -675,6 +679,11 @@ export default function Attraction() {
     }, []);
 
     useEffect(() => {
+        if (Array.isArray(routePlacesParam) && routePlacesParam.length > 0) {
+            setRecommendedAttractions([]);
+            return;
+        }
+
         let isCurrentRequest = true;
 
         const fetchRecommendations = async () => {
@@ -729,7 +738,7 @@ export default function Attraction() {
         return () => {
             isCurrentRequest = false;
         };
-    }, []);
+    }, [routePlacesParam]);
 
     const openPopularDestination = useCallback((place) => {
         setExpandId(place._id);

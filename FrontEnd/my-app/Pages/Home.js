@@ -311,11 +311,14 @@ export default function Home() {
     : [];
 
   const categories = [
+    { label: 'Guides', count: '9+', icon: 'badge', color: '#4338CA', route: 'Guides' },
     { label: 'Hotels', count: '140+', icon: 'hotel', color: COLORS.primaryContainer, route: 'Hotels' },
     { label: 'Cuisine', count: '85+', icon: 'restaurant', color: '#059669', route: 'Resturants' },
     { label: 'Sacred', count: '42+', icon: 'temple-buddhist', color: '#D97706', route: 'Attraction' },
     { label: 'Photo', count: '60+', icon: 'photo-camera', color: '#0284C7', route: 'PhotoSpots' },
     { label: 'Festivals', count: '28+', icon: 'celebration', color: '#EA580C', route: 'Festivals' },
+    { label: 'Chats', count: 'Live', icon: 'chat', color: '#0F766E', route: 'ChatList' },
+    { label: 'ATMs', count: 'Near', icon: 'local-atm', color: '#10B981', route: 'NearbyATMs' },
   ];
 
   return (
@@ -566,14 +569,14 @@ export default function Home() {
                       </View>
                     </View>
 
-                    {/* Footer Rating & Price */}
+                    {/* Footer Rating */}
                     <View
                       style={{
                         paddingHorizontal: 14,
                         paddingVertical: 11,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
+                        justifyContent: 'flex-start',
                         backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
                       }}
                     >
@@ -586,18 +589,57 @@ export default function Home() {
                           ({item.reviews})
                         </Text>
                       </View>
-                      <View className="flex-row items-center gap-1">
-                        <Text style={{ fontSize: 12, color: COLORS.onSurfaceVariant }}>From</Text>
-                        <Text style={{ fontSize: 14, fontWeight: '800', color: isDark ? COLORS.primaryFixedDim : COLORS.primaryContainer }}>
-                          {item.price}
-                        </Text>
-                      </View>
                     </View>
                   </TouchableOpacity>
                 );
               })}
             </ScrollView>
           </View>
+
+          {/* Bus Destination Alert Banner */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate("BusDestinationAlert")}
+            activeOpacity={0.85}
+            style={[
+              {
+                backgroundColor: isDark ? 'rgba(15,118,110,0.28)' : '#CCFBF1',
+                borderRadius: 20,
+                padding: 14,
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(45,212,191,0.35)' : '#99F6E4',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              },
+              SHADOWS.subtle,
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 14,
+                  backgroundColor: '#0F766E',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 12,
+                }}
+              >
+                <MaterialIcons name="directions-bus" size={24} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: isDark ? '#F8FAFC' : '#0F172A' }}>
+                  Bus Stop Alert
+                </Text>
+                <Text style={{ fontSize: 12, color: isDark ? '#CBD5E1' : '#334155', marginTop: 2 }}>
+                  Set your destination — alarm rings at 5 km & 2 km
+                </Text>
+              </View>
+            </View>
+            <MaterialIcons name="chevron-right" size={24} color={isDark ? '#5EEAD4' : '#0F766E'} />
+          </TouchableOpacity>
 
           {/* Curated Experiences 5-Category Grid */}
           <View

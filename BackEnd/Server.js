@@ -1,10 +1,15 @@
 const express = require("express");
+const http = require("http");
 const cors = require("cors");
+const { Server: SocketIOServer } = require("socket.io");
 const { MongoClient, ObjectId } = require("mongodb");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const { signAuthToken, seedGuidesIfEmpty, registerGuidesAndChat } = require("./guidesAndChat");
 const app = express();
+const server = http.createServer(app);
+const io = new SocketIOServer(server, { cors: { origin: "*" } });
 app.use(cors());
 app.use(express.json());
 
@@ -114,6 +119,7 @@ async function mongodbconnect() {
     await client.connect();
     db = client.db("Tourust_giude_app");
     console.log("MongoDB Connected");
+    seedGuidesIfEmpty(db).catch((seedErr) => console.error("Guide seed error:", seedErr));
     try {
       await Promise.all([
         db.collection("Travel_Area_History").createIndex(
@@ -934,7 +940,7 @@ app.get("/weather/district-alerts", async (req, res) => {
 
 app.post("/auth/register", async (req, res) => {
   try {
-    const { email, password, name, phone, emergencyContact } = req.body;
+    const { email, password, name, phone, emergencyContact, role, guideType, companyName, city, pricePerDay, languages, areas, bio } = req.body;
     if (!email || !password || !name) {
       return res.status(400).json({ error: "All fields are required" })
     }
@@ -942,15 +948,62 @@ app.post("/auth/register", async (req, res) => {
     if (existing) {
       return res.status(409).json({ error: "Email already registered" })
     }
-    await db.collection("Users").insertOne({
+    const normalizedRole = role === "guide" ? "guide" : "tourist";
+    const insertRes = await db.collection("Users").insertOne({
       name,
       email,
       password,
       phone,
       emergencyContact,
+      role: normalizedRole,
       createdAt: new Date()
     });
-    res.json({ success: true, message: "Registered successfully" })
+    const createdUser = { _id: insertRes.insertedId, name, email, role: normalizedRole };
+
+    if (normalizedRole === "guide") {
+      const toArr = (v) => Array.isArray(v) ? v : typeof v === "string" ? v.split(",").map(s => s.trim()).filter(Boolean) : [];
+      const gType = guideType === "company" ? "company" : "individual";
+      await db.collection("Guides").updateOne(
+        { ownerEmail: email },
+        {
+          $setOnInsert: {
+            ownerEmail: email,
+            guideType: gType,
+            name: (gType === "company" && companyName ? companyName : name).trim(),
+            ...(gType === "company" ? { companyName: (companyName || name).trim() } : {}),
+            city: (city || "Colombo").trim(),
+            areas: toArr(areas).length ? toArr(areas) : [city || "Colombo"],
+            languages: toArr(languages).length ? toArr(languages) : ["English"],
+            pricePerDay: Number.isFinite(Number(pricePerDay)) ? Number(pricePerDay) : 50,
+            experienceYears: 1,
+            rating: 4.8,
+            reviewCount: 0,
+            specialties: [],
+            bio: (bio || "").trim(),
+            phone: (phone || "").trim(),
+            avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=00288e&color=fff&size=256`,
+            available: true,
+            verified: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        },
+        { upsert: true }
+      );
+    }
+
+    const token = signAuthToken(createdUser);
+    res.json({
+      success: true,
+      message: "Registered successfully",
+      token,
+      user: {
+        id: createdUser._id,
+        name: createdUser.name,
+        email: createdUser.email,
+        role: createdUser.role,
+      },
+    });
   } catch (err) {
     console.error("Register error:", err);
     res.status(500).json({ error: "Registration failed" });
@@ -967,12 +1020,16 @@ app.post("/auth/login", async (req, res) => {
     if (!user) {
       return res.status(401).json({ error: "Invalid email or password" })
     }
+    const role = user.role || "tourist";
+    const token = signAuthToken({ ...user, role });
     res.json({
       success: true,
+      token,
       user: {
         id: user._id,
         name: user.name,
-        email: user.email
+        email: user.email,
+        role,
       }
     })
   } catch (err) {
@@ -1727,9 +1784,15 @@ app.put("/admin/approve-hotel/:id", async (req, res) => {
   }
 });
 
+registerGuidesAndChat({ app, io, getDb: () => db });
+
+app.get("/guide-portal", (req, res) => {
+  res.sendFile(path.join(__dirname, "guide-portal.html"));
+});
+
 async function createServer() {
   await mongodbconnect();
-  app.listen(3000, "0.0.0.0", () => {
+  server.listen(3000, "0.0.0.0", () => {
     console.log("Server is running on port 3000 (0.0.0.0)");
   });
 }
@@ -1842,7 +1905,7 @@ try {
   }
 } catch (e) {}
 
-const GOOGLE_API_KEY = process.env.GOOGLE_PLACES_API_KEY || process.env.GOOGLE_MAPS_API_KEY || "AIzaSyDtJvxMVsisgDiUS9pOiBamQ7T22z6MJ-A";
+const GOOGLE_API_KEY = process.env.GOOGLE_PLACES_API_KEY || process.env.GOOGLE_MAPS_API_KEY || "AIzaSyBpRIaZ4TVM4QMgMyoKoO9SdrUKZfsAd7g";
 
 /**
  * Fetch live Google metadata (rating and total review count) via Google Places API (New)
@@ -2569,6 +2632,124 @@ app.get("/reviews", async (req, res) => {
   } catch (err) {
     console.error("Error listing reviews:", err);
     res.status(500).json({ success: false, error: "Failed to query reviews" });
+  }
+});
+
+// ==================== NEARBY ATMs (Google Places API New) ====================
+async function fetchGoogleNearbyATMs(lat, lon, radius = 5000) {
+  const url = "https://places.googleapis.com/v1/places:searchNearby";
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": GOOGLE_API_KEY,
+      "X-Goog-FieldMask":
+        "places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.location,places.currentOpeningHours",
+    },
+    body: JSON.stringify({
+      includedTypes: ["atm"],
+      maxResultCount: 20,
+      locationRestriction: {
+        circle: {
+          center: { latitude: lat, longitude: lon },
+          radius: Math.min(Math.max(radius, 100), 50000),
+        },
+      },
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || data.error) {
+    throw new Error(data.error?.message || `Google Places API error: ${response.status}`);
+  }
+
+  const results = Array.isArray(data.places) ? data.places : [];
+  return results.map((place) => {
+    const pLat = place.location?.latitude;
+    const pLon = place.location?.longitude;
+    const bankName = place.displayName?.text || "ATM";
+    return {
+      id: place.id,
+      bankName,
+      atmTitle: bankName,
+      address:
+        place.shortFormattedAddress ||
+        place.formattedAddress ||
+        `${pLat?.toFixed(4)}, ${pLon?.toFixed(4)}`,
+      openNow: place.currentOpeningHours?.openNow ?? null,
+      rating: null,
+      lat: pLat,
+      lon: pLon,
+    };
+  });
+}
+
+app.get("/api/atms/nearby", async (req, res) => {
+  try {
+    const lat = parseFloat(req.query.lat);
+    const lon = parseFloat(req.query.lon);
+    const radius = parseInt(req.query.radius, 10) || 5000;
+
+    if (Number.isNaN(lat) || Number.isNaN(lon)) {
+      return res.status(400).json({ success: false, error: "Valid lat and lon are required" });
+    }
+
+    const atms = await fetchGoogleNearbyATMs(lat, lon, radius);
+    res.json({ success: true, count: atms.length, atms });
+  } catch (err) {
+    console.error("Error fetching nearby ATMs:", err);
+    res.status(500).json({ success: false, error: err.message || "Failed to fetch nearby ATMs" });
+  }
+});
+
+app.get("/api/atms/search", async (req, res) => {
+  try {
+    const query = (req.query.query || '').trim();
+    const radius = parseInt(req.query.radius, 10) || 5000;
+
+    if (!query) {
+      return res.status(400).json({ success: false, error: "Search query is required" });
+    }
+
+    const textSearchRes = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": GOOGLE_API_KEY,
+        "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.location",
+      },
+      body: JSON.stringify({
+        textQuery: query,
+        maxResultCount: 1,
+      }),
+    });
+
+    const textSearchData = await textSearchRes.json();
+
+    if (!textSearchRes.ok || textSearchData.error) {
+      throw new Error(
+        textSearchData.error?.message || `Google Places API error: ${textSearchRes.status}`
+      );
+    }
+
+    const first = Array.isArray(textSearchData.places) ? textSearchData.places[0] : null;
+    if (!first || !first.location) {
+      return res.status(404).json({
+        success: false,
+        error: `No location found for "${query}". Try a nearby city or town name.`,
+      });
+    }
+
+    const lat = first.location.latitude;
+    const lon = first.location.longitude;
+    const locationLabel = first.formattedAddress || first.displayName?.text || query;
+
+    const atms = await fetchGoogleNearbyATMs(lat, lon, radius);
+    res.json({ success: true, locationLabel, lat, lon, count: atms.length, atms });
+  } catch (err) {
+    console.error("Error searching ATMs:", err);
+    res.status(500).json({ success: false, error: err.message || "Failed to search ATMs" });
   }
 });
 

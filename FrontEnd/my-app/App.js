@@ -28,6 +28,13 @@ import TermsPrivacy from './Pages/TermsPrivacy';
 import SavedPlaces from './Pages/SavedPlaces';
 import ReviewsModalContainer from './components/ReviewsModalContainer';
 import RoutePlanner from './Pages/RoutePlanner';
+import Guides from './Pages/Guides';
+import GuideDetails from './Pages/GuideDetails';
+import RequestBooking from './Pages/RequestBooking';
+import ChatList from './Pages/ChatList';
+import Chat from './Pages/Chat';
+import BusDestinationAlert from './Pages/BusDestinationAlert';
+import NearbyATMs from './Pages/NearbyATMs';
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -84,6 +91,13 @@ export default function App() {
         <Stack.Screen name="TermsPrivacy" component={TermsPrivacy} options={{ headerShown: false }}/>
         <Stack.Screen name="SavedPlaces" component={SavedPlaces} options={{ headerShown: false }}/>
         <Stack.Screen name="RoutePlanner" component={RoutePlanner} options={{ headerShown: false }}/>
+        <Stack.Screen name="Guides" component={Guides} options={{ headerShown: false }}/>
+        <Stack.Screen name="GuideDetails" component={GuideDetails} options={{ headerShown: false }}/>
+        <Stack.Screen name="RequestBooking" component={RequestBooking} options={{ headerShown: false }}/>
+        <Stack.Screen name="ChatList" component={ChatList} options={{ headerShown: false }}/>
+        <Stack.Screen name="Chat" component={Chat} options={{ headerShown: false }}/>
+        <Stack.Screen name="NearbyATMs" component={NearbyATMs} options={{ headerShown: false }}/>
+        <Stack.Screen name="BusDestinationAlert" component={BusDestinationAlert} options={{ headerShown: false }}/>
       </Stack.Navigator>
       <ReviewsModalContainer />
     </NavigationContainer>

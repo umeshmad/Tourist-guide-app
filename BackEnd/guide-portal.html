@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voyage Ceylon — Guide Portal</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --primary: #00288e;
+      --primary-soft: #eef2ff;
+      --emerald: #00563a;
+      --emerald-soft: #ecfdf5;
+      --amber: #855300;
+      --amber-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --bg: #f6f8fc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: linear-gradient(135deg, #001f6b, #0038b8);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header .sub { font-size: 12px; opacity: 0.85; }
+    .container { max-width: 1120px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+      margin-bottom: 20px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 80px; resize: vertical; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 160px; }
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .badge.pending { background: var(--amber-soft); color: var(--amber); }
+    .badge.accepted { background: var(--emerald-soft); color: var(--emerald); }
+    .badge.declined { background: var(--danger-soft); color: var(--danger); }
+    .badge.completed { background: var(--primary-soft); color: var(--primary); }
+    .booking-item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .chat-layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; min-height: 420px; }
+    @media (max-width: 720px) { .chat-layout { grid-template-columns: 1fr; } }
+    .conv-list { border-right: 1px solid var(--border); padding-right: 12px; }
+    .conv-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      margin-bottom: 6px;
+    }
+    .conv-item.active { background: var(--primary-soft); border-color: #c7d2fe; }
+    .messages {
+      height: 320px;
+      overflow-y: auto;
+      padding: 12px;
+      background: #f8fafc;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      max-width: 78%;
+      padding: 9px 13px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .msg.mine { align-self: flex-end; background: var(--primary); color: #fff; }
+    .msg.theirs { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Voyage Ceylon — Guide Portal</h1>
+      <div class="sub">Manage your guide / company profile, booking requests &amp; tourist chat</div>
+    </div>
+    <div id="userBar" class="hidden" style="display:flex;align-items:center;gap:12px;">
+      <span id="userLabel" style="font-size:13px;font-weight:700;"></span>
+      <button class="btn btn-ghost" onclick="logout()">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Auth Card -->
+    <div id="authCard" class="card" style="max-width:520px;margin:32px auto;">
+      <div class="tabs">
+        <button id="tabLogin" class="tab active" onclick="switchAuthTab('login')">Guide Sign In</button>
+        <button id="tabRegister" class="tab" onclick="switchAuthTab('register')">Register as Guide</button>
+      </div>
+
+      <div id="loginForm">
+        <label>Email</label>
+        <input id="loginEmail" type="email" placeholder="kasun.guide@voyageceylon.lk" />
+        <label>Password</label>
+        <input id="loginPassword" type="password" placeholder="••••••••" />
+        <div style="margin-top:16px;">
+          <button class="btn btn-primary" onclick="login()">Sign In</button>
+        </div>
+      </div>
+
+      <div id="registerForm" class="hidden">
+        <label>Account Type</label>
+        <select id="regGuideType" onchange="toggleCompanyInput()">
+          <option value="individual">Individual Tourist Guide</option>
+          <option value="company">Tour Guide Company</option>
+        </select>
+        <div id="companyNameWrap" class="hidden">
+          <label>Company Name</label>
+          <input id="regCompanyName" placeholder="e.g. Ceylon Heritage Trails" />
+        </div>
+        <label>Full Name / Contact Person</label>
+        <input id="regName" placeholder="e.g. Kasun Perera" />
+        <div class="row">
+          <div>
+            <label>Email</label>
+            <input id="regEmail" type="email" placeholder="guide@example.com" />
+          </div>
+          <div>
+            <label>Password</label>
+            <input id="regPassword" type="password" placeholder="Min 6 characters" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Primary City</label>
+            <input id="regCity" placeholder="Kandy" />
+          </div>
+          <div>
+            <label>Daily Rate (USD)</label>
+            <input id="regPrice" type="number" value="50" />
+          </div>
+        </div>
+        <label>Languages (comma separated)</label>
+        <input id="regLanguages" value="English, Sinhala" />
+        <label>Covered Areas (comma separated)</label>
+        <input id="regAreas" value="Kandy, Colombo, Galle" />
+        <label>Bio</label>
+        <textarea id="regBio" placeholder="Describe your experience and specialties..."></textarea>
+        <div style="margin-top:16px;">
+          <button class="btn btn-primary" onclick="registerGuide()">Create Guide Account</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="hidden">
+      <div class="tabs">
+        <button id="navBookings" class="tab active" onclick="showPanel('bookings')">Booking Requests</button>
+        <button id="navProfile" class="tab" onclick="showPanel('profile')">My Guide Profile</button>
+        <button id="navChat" class="tab" onclick="showPanel('chat')">Tourist Messages</button>
+      </div>
+
+      <!-- Bookings Panel -->
+      <div id="panelBookings" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <h2 style="margin:0;font-size:18px;">Booking Requests</h2>
+          <button class="btn btn-ghost" onclick="loadBookings()">Refresh</button>
+        </div>
+        <div id="bookingsList">Loading bookings...</div>
+      </div>
+
+      <!-- Profile Panel -->
+      <div id="panelProfile" class="card hidden">
+        <h2 style="margin-top:0;font-size:18px;">Manage Guide Profile</h2>
+        <div class="row">
+          <div>
+            <label>Guide Type</label>
+            <select id="profType">
+              <option value="individual">Individual Tourist Guide</option>
+              <option value="company">Tour Guide Company</option>
+            </select>
+          </div>
+          <div>
+            <label>Display / Company Name</label>
+            <input id="profName" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Primary City</label>
+            <input id="profCity" />
+          </div>
+          <div>
+            <label>Daily Rate (USD)</label>
+            <input id="profPrice" type="number" />
+          </div>
+          <div>
+            <label>Experience (Years)</label>
+            <input id="profExp" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Languages (comma separated)</label>
+            <input id="profLanguages" />
+          </div>
+          <div>
+            <label>Areas Covered (comma separated)</label>
+            <input id="profAreas" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Specialties (comma separated)</label>
+            <input id="profSpecialties" />
+          </div>
+          <div>
+            <label>Phone</label>
+            <input id="profPhone" />
+          </div>
+        </div>
+        <label>Bio</label>
+        <textarea id="profBio"></textarea>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;">
+          <input id="profAvailable" type="checkbox" style="width:auto;" checked />
+          Available for bookings
+        </label>
+        <div style="margin-top:16px;">
+          <button class="btn btn-primary" onclick="saveProfile()">Save Profile</button>
+        </div>
+      </div>
+
+      <!-- Chat Panel -->
+      <div id="panelChat" class="card hidden">
+        <h2 style="margin-top:0;font-size:18px;">Tourist Messages</h2>
+        <div class="chat-layout">
+          <div class="conv-list" id="convList">No conversations yet.</div>
+          <div>
+            <div id="chatHeader" style="font-weight:700;margin-bottom:8px;">Select a conversation</div>
+            <div id="chatMessages" class="messages"></div>
+            <div style="display:flex;gap:8px;">
+              <input id="chatInput" placeholder="Write a reply..." onkeydown="if(event.key==='Enter')sendMessage()" />
+              <button class="btn btn-primary" onclick="sendMessage()">Send</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    let token = localStorage.getItem("guideToken") || "";
+    let currentUser = JSON.parse(localStorage.getItem("guideUser") || "null");
+    let socket = null;
+    let activeConvId = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function authHeaders() {
+      return {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      };
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById("tabLogin").classList.toggle("active", tab === "login");
+      document.getElementById("tabRegister").classList.toggle("active", tab === "register");
+      document.getElementById("loginForm").classList.toggle("hidden", tab !== "login");
+      document.getElementById("registerForm").classList.toggle("hidden", tab !== "register");
+    }
+
+    function toggleCompanyInput() {
+      const isCompany = document.getElementById("regGuideType").value === "company";
+      document.getElementById("companyNameWrap").classList.toggle("hidden", !isCompany);
+    }
+
+    function showPanel(panel) {
+      ["bookings", "profile", "chat"].forEach((p) => {
+        document.getElementById("panel" + p[0].toUpperCase() + p.slice(1)).classList.toggle("hidden", p !== panel);
+        document.getElementById("nav" + p[0].toUpperCase() + p.slice(1)).classList.toggle("active", p === panel);
+      });
+      if (panel === "chat") loadConversations();
+      if (panel === "bookings") loadBookings();
+      if (panel === "profile") loadProfile();
+    }
+
+    async function login() {
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const res = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "Login failed");
+      if (data.user?.role !== "guide") {
+        return showToast("This account is a tourist account. Please register as a guide.");
+      }
+      onAuthenticated(data.token, data.user);
+    }
+
+    async function registerGuide() {
+      const payload = {
+        role: "guide",
+        guideType: document.getElementById("regGuideType").value,
+        companyName: document.getElementById("regCompanyName").value.trim(),
+        name: document.getElementById("regName").value.trim(),
+        email: document.getElementById("regEmail").value.trim(),
+        password: document.getElementById("regPassword").value,
+        city: document.getElementById("regCity").value.trim(),
+        pricePerDay: Number(document.getElementById("regPrice").value),
+        languages: document.getElementById("regLanguages").value,
+        areas: document.getElementById("regAreas").value,
+        bio: document.getElementById("regBio").value.trim(),
+      };
+      const res = await fetch("/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "Registration failed");
+      onAuthenticated(data.token, data.user);
+      showToast("Guide account created!");
+    }
+
+    function onAuthenticated(newToken, user) {
+      token = newToken;
+      currentUser = user;
+      localStorage.setItem("guideToken", token);
+      localStorage.setItem("guideUser", JSON.stringify(user));
+      initDashboard();
+    }
+
+    function logout() {
+      localStorage.removeItem("guideToken");
+      localStorage.removeItem("guideUser");
+      token = "";
+      currentUser = null;
+      if (socket) socket.disconnect();
+      document.getElementById("authCard").classList.remove("hidden");
+      document.getElementById("dashboard").classList.add("hidden");
+      document.getElementById("userBar").classList.add("hidden");
+    }
+
+    function initDashboard() {
+      document.getElementById("authCard").classList.add("hidden");
+      document.getElementById("dashboard").classList.remove("hidden");
+      document.getElementById("userBar").classList.remove("hidden");
+      document.getElementById("userLabel").textContent = `${currentUser.name} (${currentUser.email})`;
+      connectSocket();
+      loadBookings();
+      loadProfile();
+    }
+
+    function connectSocket() {
+      if (socket) socket.disconnect();
+      socket = io();
+      socket.on("connect", () => {
+        socket.emit("join_user", currentUser.email);
+        if (activeConvId) socket.emit("join_conversation", activeConvId);
+      });
+      socket.on("booking_updated", () => loadBookings());
+      socket.on("conversation_updated", () => loadConversations());
+      socket.on("new_message", (msg) => {
+        if (String(msg.conversationId) === String(activeConvId)) {
+          appendMessage(msg);
+        }
+      });
+    }
+
+    async function loadProfile() {
+      const res = await fetch("/Guides/me/profile", { headers: authHeaders() });
+      if (!res.ok) return;
+      const g = await res.json();
+      document.getElementById("profType").value = g.guideType || "individual";
+      document.getElementById("profName").value = g.name || "";
+      document.getElementById("profCity").value = g.city || "";
+      document.getElementById("profPrice").value = g.pricePerDay || 50;
+      document.getElementById("profExp").value = g.experienceYears || 1;
+      document.getElementById("profLanguages").value = (g.languages || []).join(", ");
+      document.getElementById("profAreas").value = (g.areas || []).join(", ");
+      document.getElementById("profSpecialties").value = (g.specialties || []).join(", ");
+      document.getElementById("profPhone").value = g.phone || "";
+      document.getElementById("profBio").value = g.bio || "";
+      document.getElementById("profAvailable").checked = g.available !== false;
+    }
+
+    async function saveProfile() {
+      const payload = {
+        guideType: document.getElementById("profType").value,
+        name: document.getElementById("profName").value.trim(),
+        companyName: document.getElementById("profName").value.trim(),
+        city: document.getElementById("profCity").value.trim(),
+        pricePerDay: Number(document.getElementById("profPrice").value),
+        experienceYears: Number(document.getElementById("profExp").value),
+        languages: document.getElementById("profLanguages").value,
+        areas: document.getElementById("profAreas").value,
+        specialties: document.getElementById("profSpecialties").value,
+        phone: document.getElementById("profPhone").value.trim(),
+        bio: document.getElementById("profBio").value.trim(),
+        available: document.getElementById("profAvailable").checked,
+      };
+      const res = await fetch("/Guides/me/profile", {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) return showToast("Could not save profile");
+      showToast("Profile updated!");
+    }
+
+    async function loadBookings() {
+      const res = await fetch("/Bookings/mine", { headers: authHeaders() });
+      const list = res.ok ? await res.json() : [];
+      const el = document.getElementById("bookingsList");
+      if (!list.length) {
+        el.innerHTML = '<p style="color:#64748b;">No booking requests yet.</p>';
+        return;
+      }
+      el.innerHTML = list.map((b) => `
+        <div class="booking-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong>${b.touristName || b.touristEmail}</strong>
+              <span style="color:#64748b;font-size:12px;"> (${b.touristEmail})</span>
+            </div>
+            <span class="badge ${b.status}">${b.status}</span>
+          </div>
+          <div style="font-size:13px;color:#475569;margin-top:6px;">
+            Dates: <strong>${b.startDate}</strong> → <strong>${b.endDate}</strong> · ${b.guests || 2} guests · <strong>$${b.totalPrice || 0}</strong>
+          </div>
+          ${b.message ? `<div style="font-size:13px;margin-top:6px;background:#f8fafc;padding:8px 10px;border-radius:8px;">"${b.message}"</div>` : ""}
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            ${b.status === "pending" ? `
+              <button class="btn btn-emerald" onclick="updateBooking('${b._id}', 'accepted')">Accept</button>
+              <button class="btn btn-danger" onclick="updateBooking('${b._id}', 'declined')">Decline</button>
+            ` : ""}
+            ${b.status === "accepted" ? `
+              <button class="btn btn-primary" onclick="updateBooking('${b._id}', 'completed')">Mark Completed</button>
+            ` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function updateBooking(id, status) {
+      const res = await fetch(`/Bookings/${id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) return showToast("Failed to update booking");
+      showToast(`Booking marked ${status}`);
+      loadBookings();
+    }
+
+    async function loadConversations() {
+      const res = await fetch("/Conversations", { headers: authHeaders() });
+      const list = res.ok ? await res.json() : [];
+      const el = document.getElementById("convList");
+      if (!list.length) {
+        el.innerHTML = '<p style="color:#64748b;font-size:13px;">No tourist messages yet.</p>';
+        return;
+      }
+      el.innerHTML = list.map((c) => `
+        <div class="conv-item ${String(c._id) === String(activeConvId) ? "active" : ""}" onclick="openConversation('${c._id}', '${(c.touristName || c.touristEmail).replace(/'/g, "")}')">
+          <div style="font-weight:700;font-size:13px;">${c.touristName || c.touristEmail}</div>
+          <div style="font-size:12px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.lastMessage || "No messages yet"}</div>
+        </div>
+      `).join("");
+    }
+
+    async function openConversation(id, label) {
+      if (activeConvId && socket) socket.emit("leave_conversation", activeConvId);
+      activeConvId = id;
+      if (socket) socket.emit("join_conversation", id);
+      document.getElementById("chatHeader").textContent = "Chat with " + label;
+      loadConversations();
+
+      const res = await fetch(`/Conversations/${id}/messages`, { headers: authHeaders() });
+      const msgs = res.ok ? await res.json() : [];
+      const box = document.getElementById("chatMessages");
+      box.innerHTML = "";
+      msgs.forEach(appendMessage);
+    }
+
+    function appendMessage(msg) {
+      const box = document.getElementById("chatMessages");
+      const mine = msg.senderEmail === currentUser.email;
+      const div = document.createElement("div");
+      div.className = "msg " + (mine ? "mine" : "theirs");
+      div.style.whiteSpace = "pre-wrap";
+      div.textContent = msg.text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function sendMessage() {
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text || !activeConvId) return;
+      socket.emit("send_message", {
+        conversationId: activeConvId,
+        senderEmail: currentUser.email,
+        senderName: currentUser.name,
+        senderRole: "guide",
+        text,
+      });
+      input.value = "";
+    }
+
+    if (token && currentUser) {
+      initDashboard();
+    }
+  </script>
+</body>
+</html>

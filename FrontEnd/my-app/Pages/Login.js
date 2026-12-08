@@ -45,6 +45,9 @@ export default function Login({ navigation }) {
         return;
       }
       await AsyncStorage.setItem('userEmail', email.trim());
+      if (data.token) await AsyncStorage.setItem('authToken', data.token);
+      if (data.user?.role) await AsyncStorage.setItem('userRole', data.user.role);
+      if (data.user?.name) await AsyncStorage.setItem('userName', data.user.name);
       navigation.navigate('Home');
     } catch (err) {
       Alert.alert('Error', 'Could not connect to server');
