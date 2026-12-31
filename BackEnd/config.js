@@ -1,2 +1,2 @@
-const BASE_URL = 'http://172.31.99.24:3000';
+const BASE_URL = 'https://tourist-guide-app-backend.vercel.app';
 export default BASE_URL;
