@@ -243,6 +243,187 @@ export default function Explore() {
   const [busNearestInfo, setBusNearestInfo] = useState(null);
   const [busLocating, setBusLocating] = useState(false);
   const praveshaWebRef = React.useRef(null);
+  const sltbWebRef = React.useRef(null);
+  const [recommendedPlaces, setRecommendedPlaces] = useState(RECOMMENDED);
+  const [trendingSpots, setTrendingSpots] = useState(TRENDING_PHOTO_SPOTS);
+
+  const calcDistanceKm = (lat1, lon1, lat2, lon2) => {
+    const toRad = (v) => (v * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    const loadPersonalRecommendations = async () => {
+      try {
+        const email = await AsyncStorage.getItem("email");
+        let locationQuery = "";
+        let userLat = null;
+        let userLng = null;
+        try {
+          const { status } = await Location.getForegroundPermissionsAsync();
+          if (status === "granted") {
+            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+            if (loc?.coords) {
+              userLat = loc.coords.latitude;
+              userLng = loc.coords.longitude;
+              locationQuery = `&lat=${userLat}&lng=${userLng}`;
+            }
+          }
+        } catch (_) {}
+
+        const res = await fetch(
+          `${BASE_URL}/recommendations/personal?email=${encodeURIComponent(email || "")}`
+        );
+        let data = res.ok ? await res.json() : [];
+        if (!Array.isArray(data) || data.length === 0) {
+          const fallbackRes = await fetch(`${BASE_URL}/Attraction`);
+          if (fallbackRes.ok) {
+            const allAttractions = await fallbackRes.json();
+            if (Array.isArray(allAttractions)) data = allAttractions;
+          }
+        }
+        if (mounted && Array.isArray(data) && data.length > 0) {
+          const mapped = data.slice(0, 3).map((p) => {
+            const pLat = p.latitude ?? p.lat;
+            const pLng = p.longitude ?? p.lng;
+            const computedDist =
+              p.distanceKm != null
+                ? Number(p.distanceKm)
+                : userLat != null && userLng != null && pLat != null && pLng != null
+                ? calcDistanceKm(userLat, userLng, Number(pLat), Number(pLng))
+                : null;
+            return {
+              _id: p._id,
+              name: p.attraction_name || p.name || "Attraction",
+              city: p.city || p.district || p.province || "Sri Lanka",
+              lat: pLat,
+              lng: pLng,
+              category: p.category || "Attraction",
+              desc: p.description || p.short_description || "Discover this recommended destination tailored to your travel interests.",
+              dist: computedDist != null ? `${computedDist.toFixed(1)} Km away` : (p.city || "Sri Lanka"),
+              score: p.rating != null ? String(Number(p.rating).toFixed(1)) : "4.5",
+              reviews: p.reviews_count != null ? String(p.reviews_count) : "120",
+              uri: p.image_url || p.uri || STITCH_IMAGES.dalawellaBeach,
+            };
+          });
+          setRecommendedPlaces(mapped);
+        }
+      } catch (e) {
+        console.warn("Failed to load personalized Explore recommendations:", e?.message || e);
+      }
+    };
+    loadPersonalRecommendations();
+    const loadTrendingSpots = async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/popular`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (mounted && Array.isArray(data) && data.length > 0) {
+          const maxCount = Math.max(...data.map((s) => Number(s.count) || 0), 1);
+          const filtered = data
+            .map((s) => {
+              const rate = Math.round(((Number(s.count) || 0) / maxCount) * 100);
+              return {
+                name: s.attraction_name || s.name || "Photo Spot",
+                location: s.city || s.province || "Sri Lanka",
+                viralRate: rate,
+                viral: `${rate}% Viral`,
+                tip: s.best_time || s.category || "Popular spot",
+                icon: "photo-camera",
+                image: s.image_url || STITCH_IMAGES.dalawellaBeach,
+              };
+            })
+            .slice(0, 4);
+          if (filtered.length > 0) setTrendingSpots(filtered);
+        }
+      } catch (e) {
+        console.warn("Failed to load trending photo spots:", e?.message || e);
+      }
+    };
+    loadTrendingSpots();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const buildSltbAutofillScript = (fromPlace, toPlace, travelDate) => {
+    const f = JSON.stringify(fromPlace || "");
+    const t = JSON.stringify(toPlace || "");
+    const d = JSON.stringify(travelDate || "");
+    return `
+      (function() {
+        var fromName = ${f};
+        var toName = ${t};
+        var travelDate = ${d};
+
+        function setVal(el, val) {
+          if (!el || !val) return;
+          try {
+            var proto = el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
+            var setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
+            setter.call(el, val);
+          } catch (e) {
+            el.value = val;
+          }
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function findInput(keywords) {
+          var inputs = Array.from(document.querySelectorAll('input, select')).filter(function(el) {
+            return el.offsetParent !== null && !el.disabled && el.type !== 'hidden' && el.type !== 'submit' && el.type !== 'button';
+          });
+          for (var i = 0; i < inputs.length; i++) {
+            var el = inputs[i];
+            var meta = ((el.placeholder || '') + ' ' + (el.name || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
+            var label = el.id ? document.querySelector('label[for="' + el.id + '"]') : null;
+            if (label) meta += ' ' + (label.textContent || '').toLowerCase();
+            for (var k = 0; k < keywords.length; k++) {
+              if (meta.indexOf(keywords[k]) !== -1) return el;
+            }
+          }
+          return null;
+        }
+
+        function fillAutocomplete(keywords, value, cb) {
+          if (!value) { if (cb) cb(); return; }
+          var el = findInput(keywords);
+          if (!el) { if (cb) cb(); return; }
+          el.focus();
+          el.click();
+          setVal(el, value);
+          setTimeout(function() {
+            var lower = value.toLowerCase();
+            var opts = Array.from(document.querySelectorAll('li, [role="option"], .ui-menu-item, .select2-results__option, div[class*="option"], div[class*="suggestion"]')).filter(function(o) {
+              return o.offsetParent !== null;
+            });
+            var match = opts.find(function(o) {
+              return (o.textContent || '').trim().toLowerCase().indexOf(lower) !== -1;
+            });
+            if (match) match.click();
+            setTimeout(function() { if (cb) cb(); }, 250);
+          }, 500);
+        }
+
+        fillAutocomplete(['from', 'origin', 'leaving', 'departure', 'start'], fromName, function() {
+          fillAutocomplete(['to', 'dest', 'going', 'arrival', 'end'], toName, function() {
+            if (travelDate) {
+              var dateEl = findInput(['date', 'journey', 'travel']);
+              if (dateEl) setVal(dateEl, travelDate);
+            }
+          });
+        });
+      })();
+      true;
+    `;
+  };
 
   const buildPraveshaAutofillScript = (fromStation, toStation, passengers, selectedClass) => {
     const f = JSON.stringify(fromStation || "");
@@ -1857,15 +2038,15 @@ export default function Explore() {
               </TouchableOpacity>
             </View>
 
-            <View className="flex-row gap-3">
-              {TRENDING_PHOTO_SPOTS.map((spot) => (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              {trendingSpots.map((spot) => (
                 <TouchableOpacity
                   key={spot.name}
                   activeOpacity={0.9}
-                  onPress={() => navigation.navigate("PhotoSpots")}
+                  onPress={() => navigation.navigate("PhotoSpots", { spotName: spot.name })}
                   style={[
                     {
-                      flex: 1,
+                      width: 170,
                       borderRadius: 18,
                       overflow: "hidden",
                       backgroundColor: isDark ? "rgba(30,41,59,0.85)" : "rgba(255,255,255,0.85)",
@@ -1876,25 +2057,8 @@ export default function Explore() {
                   ]}
                 >
                   <View style={{ height: 136, width: "100%", position: "relative" }}>
-                    <Image source={spot.image} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                    <Image source={typeof spot.image === "string" ? { uri: spot.image } : spot.image} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
                     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(19, 27, 46, 0.25)" }} />
-                    <View
-                      style={{
-                        position: "absolute",
-                        top: 8,
-                        left: 8,
-                        backgroundColor: "rgba(255,255,255,0.9)",
-                        paddingHorizontal: 8,
-                        paddingVertical: 3,
-                        borderRadius: 9999,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 3,
-                      }}
-                    >
-                      <MaterialIcons name="favorite" size={11} color={COLORS.secondaryContainer} />
-                      <Text style={{ fontSize: 10, fontWeight: "700", color: COLORS.onSurface }}>{spot.viral}</Text>
-                    </View>
                     <Text
                       style={{
                         position: "absolute",
@@ -1923,7 +2087,7 @@ export default function Explore() {
                   </View>
                 </TouchableOpacity>
               ))}
-            </View>
+            </ScrollView>
           </View>
 
           {/* Recommended Attractions */}
@@ -1943,7 +2107,7 @@ export default function Explore() {
             </View>
 
             <View style={{ gap: 12 }}>
-              {RECOMMENDED.map((item, i) => {
+              {recommendedPlaces.map((item, i) => {
                 const isExpanded = expandedRecIndex === i;
                 return (
                   <TouchableOpacity
@@ -2171,24 +2335,43 @@ export default function Explore() {
                   {(busFrom || busTo) ? `${busFrom || "Any"} → ${busTo || "Any"} · ${busDate}` : "sltb.eseat.lk"}
                 </Text>
               </View>
-              <TouchableOpacity
-                onPress={() => setShowBusBookingModal(false)}
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  backgroundColor: isDark ? "#1E293B" : COLORS.surfaceContainerLow,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <MaterialIcons name="close" size={20} color={isDark ? "#fff" : COLORS.onSurface} />
-              </TouchableOpacity>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                {(busFrom || busTo || busDate) ? (
+                  <TouchableOpacity
+                    onPress={() => sltbWebRef.current?.injectJavaScript(buildSltbAutofillScript(busFrom, busTo, busDate))}
+                    style={{
+                      backgroundColor: COLORS.primaryFixed,
+                      paddingHorizontal: 11,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "800", color: COLORS.primary }}>Auto-Fill</Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  onPress={() => setShowBusBookingModal(false)}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: isDark ? "#1E293B" : COLORS.surfaceContainerLow,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <MaterialIcons name="close" size={20} color={isDark ? "#fff" : COLORS.onSurface} />
+                </TouchableOpacity>
+              </View>
             </View>
             <WebView
+              ref={sltbWebRef}
               source={{ uri: "https://sltb.eseat.lk/" }}
               javaScriptEnabled
               domStorageEnabled
+              onLoadEnd={() => {
+                sltbWebRef.current?.injectJavaScript(buildSltbAutofillScript(busFrom, busTo, busDate));
+              }}
               style={{ flex: 1 }}
             />
           </SafeAreaView>

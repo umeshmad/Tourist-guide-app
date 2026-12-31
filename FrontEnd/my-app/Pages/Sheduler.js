@@ -145,7 +145,7 @@ const StopItem = React.memo(({ t, index, isLast, onView, onBookRide, onDelete, u
         ) : null}
 
         <View className="flex-row items-center justify-between mt-3 gap-2">
-          <View className="flex-row items-center gap-2">
+          <View className="flex-row items-center flex-wrap flex-1 min-w-0 gap-1.5">
             <TouchableOpacity
               onPress={onView}
               style={{
@@ -200,15 +200,17 @@ const StopItem = React.memo(({ t, index, isLast, onView, onBookRide, onDelete, u
           <TouchableOpacity
             onPress={onDelete}
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              flexShrink: 0,
+              marginLeft: 4,
               backgroundColor: isDark ? "rgba(186,26,26,0.22)" : COLORS.errorContainer,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <MaterialIcons name="delete-outline" size={16} color={COLORS.error} />
+            <MaterialIcons name="delete-outline" size={15} color={COLORS.error} />
           </TouchableOpacity>
         </View>
 

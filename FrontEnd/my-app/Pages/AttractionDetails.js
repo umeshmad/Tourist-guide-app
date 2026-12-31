@@ -140,6 +140,7 @@ export default function AttractionDetails() {
     ? `${Math.round(Number(liveWeather.temperature_2m))}°C`
     : '--°C';
   const [saved, setSaved] = useState(false);
+  const placeName = place.attraction_name || place.name || '';
   const [showRideSheet, setShowRideSheet] = useState(false);
 
   useEffect(() => {
@@ -169,6 +170,7 @@ export default function AttractionDetails() {
         if (active) setSaved(list.some((item) => String(item._id || item.attraction_name) === placeId));
       })
       .catch((error) => console.error('Failed to load saved attraction:', error));
+
     return () => {
       active = false;
     };
@@ -327,7 +329,7 @@ export default function AttractionDetails() {
                   <MaterialIcons name="auto-awesome" size={13} color={COLORS.secondaryContainer} />
                   <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>Suggested for you</Text>
                 </View>
-                {place.famous_or_hidden_gem ? (
+                {place.famous_or_hidden_gem && /hidden\s*gem/i.test(String(place.famous_or_hidden_gem)) ? (
                   <View
                     style={{
                       backgroundColor: 'rgba(0, 86, 58, 0.9)',

@@ -112,7 +112,7 @@ const AttractionCard = ({
                             resizeMode="cover"
                         />
                         <View style={{ position: 'absolute', top: 12, left: 12, zIndex: 10, gap: 6, alignItems: 'flex-start' }}>
-                            {item.famous_or_hidden_gem ? (
+                            {item.famous_or_hidden_gem && /hidden\s*gem/i.test(String(item.famous_or_hidden_gem)) ? (
                                 <View style={{
                                     backgroundColor: COLORS.secondaryContainer,
                                     borderRadius: 999,
@@ -221,7 +221,7 @@ const AttractionCard = ({
                             <MaterialIcons name="keyboard-arrow-up" size={22} color="#fff" />
                         </TouchableOpacity>
 
-                        {item.famous_or_hidden_gem ? (
+                        {item.famous_or_hidden_gem && /hidden\s*gem/i.test(String(item.famous_or_hidden_gem)) ? (
                             <View style={{
                                 position: 'absolute',
                                 top: 14,

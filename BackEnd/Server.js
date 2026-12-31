@@ -2393,10 +2393,30 @@ app.post("/reviews/google/sync", async (req, res) => {
   }
 });
 
-// 2. Add a single review with exact name matching and Google Review source requirement
+// 2. Add a single review with exact name matching, no anonymous reviews, and scheduler check
 app.post("/reviews/add", async (req, res) => {
   try {
-    const { targetName, targetType, author_name, rating, text, time, relative_time_description, source } = req.body;
+    const {
+      targetName,
+      targetType,
+      userEmail,
+      author_name,
+      rating,
+      text,
+      time,
+      relative_time_description,
+      source,
+      hideFace,
+      images,
+      isScheduled
+    } = req.body;
+
+    if (!userEmail || !userEmail.trim()) {
+      return res.status(401).json({
+        success: false,
+        error: "Anonymous reviews are not allowed. Please log in to submit a review."
+      });
+    }
 
     if (!targetName || !text) {
       return res.status(400).json({ success: false, error: "targetName and text are required" });
@@ -2411,16 +2431,38 @@ app.post("/reviews/add", async (req, res) => {
       });
     }
 
+    const cleanEmail = userEmail.trim().toLowerCase();
+
+    // SCHEDULER CHECK: User can only review places added to their scheduler
+    if (isScheduled !== true) {
+      return res.status(403).json({
+        success: false,
+        error: "You can only add a review for places added to your scheduler."
+      });
+    }
+
+    const userRecord = await db.collection("Users").findOne(
+      { email: cleanEmail },
+      { projection: { name: 1, fullName: 1 } }
+    );
+    const resolvedAuthorName = (author_name && author_name.trim())
+      || userRecord?.name
+      || userRecord?.fullName
+      || cleanEmail.split('@')[0];
+
     const reviewDoc = {
       targetId: match.entity._id,
       targetType: match.entityType,
       targetName: match.matchedName,
-      author_name: (author_name || 'Google Reviewer').trim(),
+      userEmail: cleanEmail,
+      author_name: resolvedAuthorName,
+      hideFace: Boolean(hideFace),
+      images: Array.isArray(images) ? images.filter(Boolean) : [],
       rating: Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : 5,
       text: text.trim(),
       time: time || Math.floor(Date.now() / 1000),
       relative_time_description: relative_time_description || 'recently',
-      source: source || 'Google Reviews',
+      source: source || 'Tourist Guide User',
       createdAt: new Date()
     };
 
@@ -2601,8 +2643,12 @@ app.get("/reviews/:targetName", async (req, res) => {
 // 4. Query reviews
 app.get("/reviews", async (req, res) => {
   try {
-    const { targetName, targetType, limit } = req.query;
+    const { targetName, targetType, userEmail, limit } = req.query;
     const filter = {};
+
+    if (userEmail) {
+      filter.userEmail = userEmail.trim().toLowerCase();
+    }
 
     if (targetName) {
       const match = await findExactEntityMatch(db, targetName, targetType);

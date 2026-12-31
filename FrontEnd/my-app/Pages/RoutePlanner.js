@@ -26,9 +26,9 @@ const proxyImage = (raw) => {
 };
 
 const TYPE_META = {
-    attraction: { icon: 'place',      color: COLORS.primary,   bg: COLORS.primaryFixed,   darkColor: '#93C5FD', darkBg: 'rgba(30,64,175,0.28)'  },
-    hotel:      { icon: 'hotel',      color: COLORS.tertiary,  bg: COLORS.tertiaryFixed,  darkColor: '#6EE7B7', darkBg: 'rgba(0,86,58,0.28)'    },
-    restaurant: { icon: 'restaurant', color: COLORS.secondary, bg: COLORS.secondaryFixed, darkColor: '#FCD34D', darkBg: 'rgba(133,83,0,0.28)'   },
+    attraction: { icon: 'place', color: COLORS.primary, bg: COLORS.primaryFixed, darkColor: '#93C5FD', darkBg: 'rgba(30,64,175,0.28)' },
+    hotel: { icon: 'hotel', color: COLORS.tertiary, bg: COLORS.tertiaryFixed, darkColor: '#6EE7B7', darkBg: 'rgba(0,86,58,0.28)' },
+    restaurant: { icon: 'restaurant', color: COLORS.secondary, bg: COLORS.secondaryFixed, darkColor: '#FCD34D', darkBg: 'rgba(133,83,0,0.28)' },
 };
 
 const getMeta = (type, isDark) => {
@@ -52,8 +52,8 @@ function AutocompleteInput({ value, placeholder, dotIcon, dotColor, isDark, onSe
     const [suggestions, setSuggestions] = useState([]);
     const [busy, setBusy] = useState(false);
     const timer = useRef(null);
-    const cardBg  = isDark ? 'rgba(30,41,59,0.95)' : '#fff';
-    const border   = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(196,197,213,0.4)';
+    const cardBg = isDark ? 'rgba(30,41,59,0.95)' : '#fff';
+    const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(196,197,213,0.4)';
 
     const search = (q) => {
         setText(q);
@@ -152,11 +152,11 @@ function AutocompleteInput({ value, placeholder, dotIcon, dotColor, isDark, onSe
 // ── Compact Place Card (vertical list, 5 visible) ────────────────────────────
 function PlaceCard({ item, type, rank, isDark, isAdded, onOpenPlace, onAddToPlan, onBookRide }) {
     const m = getMeta(type, isDark);
-    const name   = getPlaceName(item);
-    const image  = proxyImage(item.image_url || item.image_url_1);
+    const name = getPlaceName(item);
+    const image = proxyImage(item.image_url || item.image_url_1);
     const rating = item.rating || item.star_rating;
-    const border  = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.35)';
-    const cardBg  = isDark ? 'rgba(30,41,59,0.9)' : 'rgba(255,255,255,0.95)';
+    const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.35)';
+    const cardBg = isDark ? 'rgba(30,41,59,0.9)' : 'rgba(255,255,255,0.95)';
 
     const openMap = () => {
         const lat = item.latitude, lon = item.longitude;
@@ -172,7 +172,7 @@ function PlaceCard({ item, type, rank, isDark, isAdded, onOpenPlace, onAddToPlan
             <TouchableOpacity
                 onPress={() => onOpenPlace?.(item, type)}
                 activeOpacity={0.8}
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+                style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' }}
             >
                 <View style={{
                     width: 34, alignItems: 'center', justifyContent: 'center',
@@ -193,7 +193,7 @@ function PlaceCard({ item, type, rank, isDark, isAdded, onOpenPlace, onAddToPlan
                     </View>
                 )}
 
-                <View style={{ flex: 1, paddingHorizontal: 9, paddingVertical: 8 }}>
+                <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 8, paddingVertical: 8 }}>
                     <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#F8FAFC' : COLORS.onSurface }} numberOfLines={1}>
                         {name}
                     </Text>
@@ -289,7 +289,7 @@ export default function RoutePlanner() {
                 const tasks = saved ? JSON.parse(saved) : [];
                 setAddedPlanNames(new Set(tasks.map((t) => getPlaceName(t)).filter(Boolean)));
             })
-            .catch(() => {});
+            .catch(() => { });
     }, []);
 
     const addToScheduler = useCallback(async (item) => {
@@ -319,7 +319,7 @@ export default function RoutePlanner() {
     }, [navigation]);
 
     const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.93)';
-    const border  = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
+    const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
 
     // Update a stop at a specific index
     const updateStop = useCallback((index, data) => {
@@ -367,15 +367,15 @@ export default function RoutePlanner() {
         }
     };
 
-    const activePlaces  = result ? result.placesAlongRoute[activeTab] : [];
+    const activePlaces = result ? result.placesAlongRoute[activeTab] : [];
     const tabCounts = result ? {
         attractions: result.placesAlongRoute.attractions.length,
-        hotels:      result.placesAlongRoute.hotels.length,
+        hotels: result.placesAlongRoute.hotels.length,
         restaurants: result.placesAlongRoute.restaurants.length,
     } : {};
 
     // Dot styles for each stop row
-    const dotIcon  = (i) => i === 0 ? 'trip-origin' : i === stops.length - 1 ? 'location-on' : 'radio-button-on';
+    const dotIcon = (i) => i === 0 ? 'trip-origin' : i === stops.length - 1 ? 'location-on' : 'radio-button-on';
     const dotColor = (i) => i === 0 ? COLORS.primary : i === stops.length - 1 ? COLORS.error : COLORS.secondary;
 
     return (
@@ -430,8 +430,8 @@ export default function RoutePlanner() {
                                             value={stop}
                                             placeholder={
                                                 index === 0 ? 'Start — search a place…'
-                                                : index === stops.length - 1 ? 'End — search a place…'
-                                                : `Stop ${index} — search a place…`
+                                                    : index === stops.length - 1 ? 'End — search a place…'
+                                                        : `Stop ${index} — search a place…`
                                             }
                                             dotIcon={dotIcon(index)}
                                             dotColor={dotColor(index)}
@@ -555,13 +555,13 @@ export default function RoutePlanner() {
                                     </View>
                                     <View style={{ gap: 3, alignItems: 'flex-end' }}>
                                         <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? COLORS.primaryFixedDim : COLORS.primary }}>
-                                            📍 {result.placesAlongRoute.attractions.length} attractions
+                                            {result.placesAlongRoute.attractions.length} attractions
                                         </Text>
                                         <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? COLORS.tertiaryFixedDim : COLORS.tertiary }}>
-                                            🏨 {result.placesAlongRoute.hotels.length} hotels
+                                            {result.placesAlongRoute.hotels.length} hotels
                                         </Text>
                                         <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? COLORS.secondaryContainer : COLORS.secondary }}>
-                                            🍽️ {result.placesAlongRoute.restaurants.length} restaurants
+                                            {result.placesAlongRoute.restaurants.length} restaurants
                                         </Text>
                                     </View>
                                 </View>
@@ -633,11 +633,11 @@ export default function RoutePlanner() {
                             <View style={{ flexDirection: 'row', gap: 7, marginBottom: 12 }}>
                                 {[
                                     { key: 'attractions', label: 'Attractions', icon: 'place' },
-                                    { key: 'hotels',      label: 'Hotels',      icon: 'hotel' },
-                                    { key: 'restaurants', label: 'Dining',      icon: 'restaurant' },
+                                    { key: 'hotels', label: 'Hotels', icon: 'hotel' },
+                                    { key: 'restaurants', label: 'Dining', icon: 'restaurant' },
                                 ].map(tab => {
                                     const active = activeTab === tab.key;
-                                    const count  = tabCounts[tab.key] ?? 0;
+                                    const count = tabCounts[tab.key] ?? 0;
                                     const m = getMeta(tab.key.replace('s', '').replace('attraction', 'attraction'), isDark);
                                     return (
                                         <TouchableOpacity
@@ -684,20 +684,15 @@ export default function RoutePlanner() {
                                     </Text>
                                 </View>
                             ) : (
-                                /* Fixed-height scroll box showing exactly 5 cards */
+                                /* Scrollable place list */
                                 <View style={{
-                                    height: 5 * 84,          // 5 cards × 84px each
                                     borderRadius: 18,
                                     overflow: 'hidden',
                                     borderWidth: 1,
                                     borderColor: border,
                                     backgroundColor: isDark ? 'rgba(15,23,42,0.5)' : 'rgba(255,255,255,0.4)',
                                 }}>
-                                    <ScrollView
-                                        showsVerticalScrollIndicator={true}
-                                        contentContainerStyle={{ padding: 8 }}
-                                        nestedScrollEnabled={true}
-                                    >
+                                    <View style={{ padding: 8 }}>
                                         {activePlaces.map((item, i) => {
                                             const cardType = activeTab === 'attractions' ? 'attraction' : activeTab === 'hotels' ? 'hotel' : 'restaurant';
                                             return (
@@ -714,7 +709,7 @@ export default function RoutePlanner() {
                                                 />
                                             );
                                         })}
-                                    </ScrollView>
+                                    </View>
                                 </View>
                             )}
                         </>

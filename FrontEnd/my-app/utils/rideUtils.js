@@ -58,6 +58,7 @@ export function buildUberUrls({ pickupLat, pickupLon, pickupName, dropLat, dropL
   const qs = q.toString();
   return {
     appUrl: `uber://?${qs}`,
+    liteUrl: `uberlite://?${qs}`,
     webUrl: `https://m.uber.com/ul/?${qs}`,
   };
 }
@@ -120,10 +121,22 @@ export async function openRideApp(appUrl, webUrl, appName = 'the ride app') {
 
 // ── Convenience wrappers ──────────────────────────────────────────────────────
 
-/** Open Uber with pre-filled pickup → drop-off. */
+/** Open Uber or Uber Lite with pre-filled pickup → drop-off. */
 export async function bookUber(opts) {
-  const { appUrl, webUrl } = buildUberUrls(opts);
-  await openRideApp(appUrl, webUrl, 'Uber');
+  const { appUrl, liteUrl, webUrl } = buildUberUrls(opts);
+  try {
+    if (await Linking.canOpenURL(appUrl)) {
+      await Linking.openURL(appUrl);
+      return;
+    }
+    if (await Linking.canOpenURL(liteUrl)) {
+      await Linking.openURL(liteUrl);
+      return;
+    }
+    await Linking.openURL(webUrl);
+  } catch {
+    await openRideApp(appUrl, webUrl, 'Uber / Uber Lite');
+  }
 }
 
 /** Open PickMe with pre-filled pickup → drop-off. */

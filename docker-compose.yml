@@ -1,0 +1,38 @@
+services:
+  backend:
+    build:
+      context: ./BackEnd
+      dockerfile: Dockerfile
+    container_name: tourist-guide-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - NODE_ENV=development
+    volumes:
+      - ./BackEnd:/app
+      - /app/node_modules
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./FrontEnd/my-app
+      dockerfile: Dockerfile
+    container_name: tourist-guide-frontend
+    ports:
+      - "8081:8081"   # Expo Metro bundler
+      - "19000:19000" # Expo Go
+      - "19001:19001"
+      - "19002:19002"
+    environment:
+      - EXPO_DEVTOOLS_LISTEN_ADDRESS=0.0.0.0
+      - REACT_NATIVE_PACKAGER_HOSTNAME=localhost
+    volumes:
+      - ./FrontEnd/my-app:/app
+      - /app/node_modules
+      - ./BackEnd:/BackEnd:ro
+    depends_on:
+      - backend
+    stdin_open: true
+    tty: true
+    restart: unless-stopped

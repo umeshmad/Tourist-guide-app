@@ -6,6 +6,18 @@ import { useNavigation } from "@react-navigation/native";
 import * as Location from 'expo-location';
 import { useColorScheme } from 'nativewind';
 import { MaterialIcons } from '@expo/vector-icons';
+import {
+  Bus,
+  Banknote,
+  MessageSquare,
+  Compass,
+  BedDouble,
+  UtensilsCrossed,
+  Landmark,
+  Camera,
+  PartyPopper,
+  ChevronRight,
+} from 'lucide-react-native';
 import Foggy from '../assets/Foggy.png';
 import Clear from '../assets/Clear.png';
 import stormy from '../assets/stormy.png';
@@ -96,16 +108,16 @@ function WeatherAlertBanner({ alerts, alertsExpanded, setAlertsExpanded, showAll
           SHADOWS.subtle,
         ]}
       >
-        <View className="flex-row items-center flex-1">
-          <Image source={crisis} style={{ width: 16, height: 16 }} />
-          <Text className="ml-2 font-bold text-xs text-gray-800 dark:text-gray-100">
+        <View className="flex-row items-center flex-1 min-w-0 mr-2">
+          <Image source={crisis} style={{ width: 16, height: 16, flexShrink: 0 }} />
+          <Text className="ml-2 font-bold text-xs text-gray-800 dark:text-gray-100" numberOfLines={1} style={{ flexShrink: 1 }}>
             Weather Alerts · Sri Lanka
           </Text>
-          <View className={`ml-2 px-2 py-0.5 rounded-full ${topLevel === 'red' ? 'bg-red-500' : topLevel === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'}`}>
+          <View className={`ml-2 px-2 py-0.5 rounded-full shrink-0 ${topLevel === 'red' ? 'bg-red-500' : topLevel === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'}`}>
             <Text className="text-white text-[10px] font-bold">{alerts.length} districts</Text>
           </View>
         </View>
-        <View className="flex-row items-center">
+        <View className="flex-row items-center shrink-0">
           <Text style={{ color: COLORS.primaryContainer }} className="text-xs font-bold mr-1">View Alerts</Text>
           <MaterialIcons name="expand-more" size={16} color={COLORS.primaryContainer} />
         </View>
@@ -129,11 +141,11 @@ function WeatherAlertBanner({ alerts, alertsExpanded, setAlertsExpanded, showAll
         SHADOWS.card,
       ]}
     >
-      <View className="flex-row items-center justify-between px-4 py-2.5 border-b" style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
-        <View className="flex-row items-center flex-1">
-          <Image source={crisis} style={{ width: 18, height: 18 }} />
-          <Text className="ml-2 font-bold text-sm text-gray-800 dark:text-gray-100">Weather Alerts · Sri Lanka</Text>
-          <View className={`ml-2 px-2 py-0.5 rounded-full ${topLevel === 'red' ? 'bg-red-500' : topLevel === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'}`}>
+      <View className="flex-row items-center justify-between px-4 py-2.5 border-b gap-2" style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
+        <View className="flex-row items-center flex-1 min-w-0">
+          <Image source={crisis} style={{ width: 18, height: 18, flexShrink: 0 }} />
+          <Text className="ml-2 font-bold text-sm text-gray-800 dark:text-gray-100" numberOfLines={1} style={{ flexShrink: 1 }}>Weather Alerts · Sri Lanka</Text>
+          <View className={`ml-2 px-2 py-0.5 rounded-full shrink-0 ${topLevel === 'red' ? 'bg-red-500' : topLevel === 'amber' ? 'bg-amber-500' : 'bg-yellow-400'}`}>
             <Text className="text-white text-[10px] font-bold">{alerts.length} district{alerts.length !== 1 ? 's' : ''}</Text>
           </View>
         </View>
@@ -141,7 +153,7 @@ function WeatherAlertBanner({ alerts, alertsExpanded, setAlertsExpanded, showAll
           onPress={() => setAlertsExpanded(false)}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           activeOpacity={0.7}
-          className="flex-row items-center bg-black/5 dark:bg-white/10 px-2.5 py-1 rounded-full"
+          className="flex-row items-center bg-black/5 dark:bg-white/10 px-2.5 py-1 rounded-full shrink-0"
         >
           <Text className="text-gray-600 dark:text-gray-300 text-xs font-semibold mr-1">Hide</Text>
           <MaterialIcons name="close" size={13} color={isDark ? '#D1D5DB' : '#4B5563'} />
@@ -311,14 +323,11 @@ export default function Home() {
     : [];
 
   const categories = [
-    { label: 'Guides', count: '9+', icon: 'badge', color: '#4338CA', route: 'Guides' },
-    { label: 'Hotels', count: '140+', icon: 'hotel', color: COLORS.primaryContainer, route: 'Hotels' },
-    { label: 'Cuisine', count: '85+', icon: 'restaurant', color: '#059669', route: 'Resturants' },
-    { label: 'Sacred', count: '42+', icon: 'temple-buddhist', color: '#D97706', route: 'Attraction' },
-    { label: 'Photo', count: '60+', icon: 'photo-camera', color: '#0284C7', route: 'PhotoSpots' },
-    { label: 'Festivals', count: '28+', icon: 'celebration', color: '#EA580C', route: 'Festivals' },
-    { label: 'Chats', count: 'Live', icon: 'chat', color: '#0F766E', route: 'ChatList' },
-    { label: 'ATMs', count: 'Near', icon: 'local-atm', color: '#10B981', route: 'NearbyATMs' },
+    { label: 'Places to stay', Icon: BedDouble, route: 'Hotels' },
+    { label: 'Food', Icon: UtensilsCrossed, route: 'Resturants' },
+    { label: 'Sacred sites', Icon: Landmark, route: 'Attraction' },
+    { label: 'Photo spots', Icon: Camera, route: 'PhotoSpots' },
+    { label: 'Festivals', Icon: PartyPopper, route: 'Festivals' },
   ];
 
   return (
@@ -349,7 +358,7 @@ export default function Home() {
                     letterSpacing: -0.4,
                   }}
                 >
-                  Ayubowan, Explorer! 🙏
+                  Ayubowan, Explorer!
                 </Text>
                 <Text
                   style={{
@@ -596,18 +605,19 @@ export default function Home() {
             </ScrollView>
           </View>
 
-          {/* Bus Destination Alert Banner */}
+          {/* Bus Destination Alert Banner (slightly more prominent) */}
           <TouchableOpacity
             onPress={() => navigation.navigate("BusDestinationAlert")}
             activeOpacity={0.85}
             style={[
               {
-                backgroundColor: isDark ? 'rgba(15,118,110,0.28)' : '#CCFBF1',
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.88)',
                 borderRadius: 20,
-                padding: 14,
-                marginBottom: 14,
+                paddingHorizontal: 16,
+                paddingVertical: 16,
+                marginBottom: 10,
                 borderWidth: 1,
-                borderColor: isDark ? 'rgba(45,212,191,0.35)' : '#99F6E4',
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.08)',
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -616,90 +626,184 @@ export default function Home() {
             ]}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 14,
-                  backgroundColor: '#0F766E',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginRight: 12,
-                }}
-              >
-                <MaterialIcons name="directions-bus" size={24} color="#FFFFFF" />
+              <View style={{ width: 36, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                <Bus size={24} color="#E8B866" strokeWidth={1.75} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontWeight: '700', color: isDark ? '#F8FAFC' : '#0F172A' }}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: isDark ? '#F8FAFC' : '#0F172A' }}>
                   Bus Stop Alert
                 </Text>
-                <Text style={{ fontSize: 12, color: isDark ? '#CBD5E1' : '#334155', marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: isDark ? '#CBD5E1' : '#475569', marginTop: 2 }}>
                   Set your destination — alarm rings at 5 km & 2 km
                 </Text>
               </View>
             </View>
-            <MaterialIcons name="chevron-right" size={24} color={isDark ? '#5EEAD4' : '#0F766E'} />
+            <ChevronRight size={20} color="#E8B866" strokeWidth={1.75} />
           </TouchableOpacity>
 
-          {/* Curated Experiences 5-Category Grid */}
-          <View
+          {/* Nearby ATMs Compact Row */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate("NearbyATMs")}
+            activeOpacity={0.85}
             style={[
               {
-                backgroundColor: isDark ? 'rgba(30,41,59,0.85)' : 'rgba(255,255,255,0.82)',
-                borderRadius: 24,
-                padding: 14,
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.84)',
+                borderRadius: 16,
+                paddingHorizontal: 14,
+                paddingVertical: 11,
+                marginBottom: 8,
                 borderWidth: 1,
-                borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.85)',
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.07)',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
               },
               SHADOWS.subtle,
             ]}
           >
-            <View className="flex-row items-center justify-between px-1 mb-3">
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <View style={{ width: 32, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                <Banknote size={20} color="#E8B866" strokeWidth={1.75} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: isDark ? '#F8FAFC' : '#0F172A' }}>
+                  Nearby ATMs
+                </Text>
+                <Text style={{ fontSize: 11.5, color: isDark ? '#CBD5E1' : '#475569', marginTop: 1 }}>
+                  Find cash machines & banks around your location
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="#E8B866" strokeWidth={1.75} />
+          </TouchableOpacity>
+
+          {/* Messages Compact Row */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate("ChatList")}
+            activeOpacity={0.85}
+            style={[
+              {
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.84)',
+                borderRadius: 16,
+                paddingHorizontal: 14,
+                paddingVertical: 11,
+                marginBottom: 8,
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.07)',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              },
+              SHADOWS.subtle,
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <View style={{ width: 32, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                <MessageSquare size={20} color="#E8B866" strokeWidth={1.75} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: isDark ? '#F8FAFC' : '#0F172A' }}>
+                  Messages
+                </Text>
+                <Text style={{ fontSize: 11.5, color: isDark ? '#CBD5E1' : '#475569', marginTop: 1 }}>
+                  Chat with your guides, hotels & support
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="#E8B866" strokeWidth={1.75} />
+          </TouchableOpacity>
+
+          {/* Tour Guides & Companies Compact Row */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate("Guides")}
+            activeOpacity={0.85}
+            style={[
+              {
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.84)',
+                borderRadius: 16,
+                paddingHorizontal: 14,
+                paddingVertical: 11,
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.07)',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              },
+              SHADOWS.subtle,
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <View style={{ width: 32, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                <Compass size={20} color="#E8B866" strokeWidth={1.75} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: isDark ? '#F8FAFC' : '#0F172A' }}>
+                  Tour Guides & Companies
+                </Text>
+                <Text style={{ fontSize: 11.5, color: isDark ? '#CBD5E1' : '#475569', marginTop: 1 }}>
+                  Browse & book a tour company or individual guide
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="#E8B866" strokeWidth={1.75} />
+          </TouchableOpacity>
+
+          {/* Explore Sri Lanka Vertical List */}
+          <View
+            style={[
+              {
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.76)' : 'rgba(255, 255, 255, 0.86)',
+                borderRadius: 22,
+                padding: 14,
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.08)',
+              },
+              SHADOWS.subtle,
+            ]}
+          >
+            <View className="px-1 mb-2">
               <Text style={{ fontSize: 17, fontWeight: '700', color: isDark ? '#F8FAFC' : COLORS.onSurface }}>
-                Curated Experiences
-              </Text>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? COLORS.primaryFixedDim : COLORS.primaryContainer }}>
-                5 Categories
+                Explore Sri Lanka
               </Text>
             </View>
 
-            <View className="flex-row justify-between gap-2">
-              {categories.map((cat) => (
-                <TouchableOpacity
-                  key={cat.label}
-                  onPress={() => navigation.navigate(cat.route)}
-                  activeOpacity={0.8}
-                  style={{ flex: 1, alignItems: 'center' }}
-                >
-                  <View
-                    style={[
-                      {
-                        width: '100%',
-                        aspectRatio: 1,
-                        borderRadius: 16,
-                        backgroundColor: isDark ? 'rgba(15,23,42,0.75)' : 'rgba(255,255,255,0.92)',
-                        borderWidth: 1,
-                        borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.9)',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginBottom: 6,
-                      },
-                      SHADOWS.subtle,
-                    ]}
+            <View>
+              {categories.map((cat, index) => {
+                const IconComponent = cat.Icon;
+                return (
+                  <TouchableOpacity
+                    key={cat.label}
+                    onPress={() => navigation.navigate(cat.route)}
+                    activeOpacity={0.8}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 11,
+                      paddingHorizontal: 6,
+                      borderBottomWidth: index < categories.length - 1 ? 1 : 0,
+                      borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
+                    }}
                   >
-                    <MaterialIcons name={cat.icon} size={24} color={cat.color} />
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#F8FAFC' : COLORS.onSurface }}
-                  >
-                    {cat.label}
-                  </Text>
-                  <Text style={{ fontSize: 9, fontWeight: '600', color: isDark ? '#94A3B8' : COLORS.onSurfaceVariant }}>
-                    {cat.count}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                      <View style={{ width: 32, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                        <IconComponent size={20} color="#E8B866" strokeWidth={1.75} />
+                      </View>
+                      <Text
+                        style={{
+                          fontSize: 14.5,
+                          fontWeight: '600',
+                          color: isDark ? '#F8FAFC' : COLORS.onSurface,
+                        }}
+                      >
+                        {cat.label}
+                      </Text>
+                    </View>
+                    <ChevronRight size={18} color="#E8B866" strokeWidth={1.75} />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
 

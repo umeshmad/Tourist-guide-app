@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import '../global.css';
-import { View, Text, Image, TouchableOpacity, Alert, ScrollView } from 'react-native';
+import { View, Text, Image, TouchableOpacity, Alert, ScrollView, Modal, ActivityIndicator } from 'react-native';
+import BASE_URL from '../../../BackEnd/config.js';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import Women from '../assets/Women.jpg';
@@ -19,6 +20,25 @@ export default function Profile() {
   const isDark = colorScheme === 'dark';
   const [savedCount, setSavedCount] = useState(0);
   const [userEmail, setUserEmail] = useState('umesh1234@gmail.com');
+  const [userReviews, setUserReviews] = useState([]);
+  const [showReviewsModal, setShowReviewsModal] = useState(false);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+
+  const fetchUserReviews = async (email) => {
+    if (!email) return;
+    setLoadingReviews(true);
+    try {
+      const res = await fetch(`${BASE_URL}/reviews?userEmail=${encodeURIComponent(email.trim())}`);
+      const json = await res.json();
+      if (json && json.success && Array.isArray(json.reviews)) {
+        setUserReviews(json.reviews);
+      }
+    } catch (err) {
+      console.error('Fetch user reviews error:', err);
+    } finally {
+      setLoadingReviews(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -28,7 +48,9 @@ export default function Profile() {
           const list = data ? JSON.parse(data) : [];
           setSavedCount(list.length);
           const email = await AsyncStorage.getItem('userEmail');
+          const activeEmail = email || 'umesh1234@gmail.com';
           if (email) setUserEmail(email);
+          fetchUserReviews(activeEmail);
         } catch (err) {}
       })();
     }, [])
@@ -227,12 +249,15 @@ export default function Profile() {
               {[
                 { icon: 'favorite', color: '#F43F5E', bg: '#FFF1F2', count: String(savedCount), label: 'Saved Places', route: 'SavedPlaces' },
                 { icon: 'calendar-month', color: COLORS.primaryContainer, bg: '#EFF6FF', count: '4', label: 'Trip Plans', route: 'Tour Planing' },
-                { icon: 'star', color: '#F59E0B', bg: '#FFFBEB', count: '12', label: 'Reviews', route: null },
+                { icon: 'star', color: '#F59E0B', bg: '#FFFBEB', count: String(userReviews.length), label: 'Reviews', route: null, onPress: () => setShowReviewsModal(true) },
               ].map((item, i) => (
                 <TouchableOpacity
                   key={i}
-                  onPress={() => item.route && navigation.navigate(item.route)}
-                  activeOpacity={item.route ? 0.8 : 1}
+                  onPress={() => {
+                    if (item.onPress) item.onPress();
+                    else if (item.route) navigation.navigate(item.route);
+                  }}
+                  activeOpacity={item.route || item.onPress ? 0.8 : 1}
                   style={[
                     {
                       flex: 1,
@@ -336,6 +361,99 @@ export default function Profile() {
         </ScrollView>
 
         <FloatingBottomNav activeTab="Profile" />
+
+        {/* My Reviews Modal */}
+        <Modal
+          visible={showReviewsModal}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setShowReviewsModal(false)}
+        >
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+            <View
+              style={{
+                backgroundColor: isDark ? '#0f172a' : '#f8fafc',
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                maxHeight: '85%',
+                padding: 20,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                <Text style={{ fontSize: 18, fontWeight: '700', color: isDark ? '#fff' : '#0f172a' }}>
+                  My Reviews ({userReviews.length})
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setShowReviewsModal(false)}
+                  style={{ paddingHorizontal: 10, paddingVertical: 4 }}
+                >
+                  <Text style={{ fontSize: 18, color: isDark ? '#94a3b8' : '#64748b' }}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              {loadingReviews ? (
+                <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                  <ActivityIndicator size="large" color={COLORS.primaryContainer} />
+                </View>
+              ) : userReviews.length === 0 ? (
+                <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 14, color: isDark ? '#94a3b8' : '#64748b', textAlign: 'center' }}>
+                    You haven't written any reviews yet. Add a place to your scheduler and share your experience!
+                  </Text>
+                </View>
+              ) : (
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  {userReviews.map((rev, idx) => (
+                    <View
+                      key={rev._id || idx}
+                      style={{
+                        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                        borderRadius: 16,
+                        padding: 14,
+                        marginBottom: 12,
+                        borderWidth: 1,
+                        borderColor: isDark ? '#334155' : '#e2e8f0',
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <View style={{ flex: 1, marginRight: 8 }}>
+                          <Text style={{ fontSize: 14, fontWeight: '700', color: isDark ? '#fff' : '#0f172a' }}>
+                            {rev.targetName || 'Place'}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: isDark ? '#94a3b8' : '#64748b' }}>
+                            {rev.targetType || 'Attraction'} • {rev.relative_time_description || 'Recently'}
+                            {rev.hideFace ? ' • Face Hidden' : ''}
+                          </Text>
+                        </View>
+                        <View style={{ backgroundColor: '#FFFBEB', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}>
+                          <Text style={{ color: '#D97706', fontWeight: '700', fontSize: 12 }}>
+                            {rev.rating || 5}★
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#334155', lineHeight: 19 }}>
+                        {rev.text}
+                      </Text>
+
+                      {Array.isArray(rev.images) && rev.images.length > 0 && (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
+                          {rev.images.map((imgUri, imgIdx) => (
+                            <Image
+                              key={imgIdx}
+                              source={{ uri: imgUri }}
+                              style={{ width: 80, height: 80, borderRadius: 10, marginRight: 8, backgroundColor: '#e2e8f0' }}
+                            />
+                          ))}
+                        </ScrollView>
+                      )}
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          </View>
+        </Modal>
       </SafeAreaView>
     </SafeAreaProvider>
   );

@@ -272,6 +272,7 @@ export default function HotelDetails() {
         }
       })
       .catch((error) => console.error('Failed to load saved hotel:', error));
+
     return () => {
       active = false;
     };

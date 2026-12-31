@@ -124,9 +124,9 @@ export default function ChatList() {
                   style={{ width: 52, height: 52, borderRadius: conv.guideType === 'company' ? 14 : 26 }}
                   resizeMode="cover"
                 />
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface }} numberOfLines={1}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: isDark ? '#fff' : COLORS.onSurface, flexShrink: 1 }} numberOfLines={1}>
                       {conv.guideName}
                     </Text>
                     <View
@@ -135,6 +135,7 @@ export default function ChatList() {
                         paddingHorizontal: 7,
                         paddingVertical: 2,
                         borderRadius: 999,
+                        flexShrink: 0,
                       }}
                     >
                       <Text style={{ fontSize: 9.5, fontWeight: '800', color: conv.guideType === 'company' ? COLORS.tertiary : COLORS.primary }}>

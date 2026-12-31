@@ -6,6 +6,7 @@
     "test": "jest --roots \"../Testing\" --moduleDirectories \"<rootDir>/node_modules\" \"node_modules\" --verbose --forceExit --detectOpenHandles"
   },
   "dependencies": {
+    "@turf/turf": "^7.5.1",
     "body-parser": "^2.2.2",
     "cors": "^2.8.6",
     "express": "^5.2.1",

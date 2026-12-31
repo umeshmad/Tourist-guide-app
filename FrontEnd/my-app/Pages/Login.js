@@ -32,12 +32,15 @@ export default function Login({ navigation }) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
     }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
     try {
       setLoading(true);
       const response = await fetch(`${BASE_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), password }),
+        signal: controller.signal,
       });
       const data = await response.json();
       if (!response.ok) {
@@ -50,8 +53,13 @@ export default function Login({ navigation }) {
       if (data.user?.name) await AsyncStorage.setItem('userName', data.user.name);
       navigation.navigate('Home');
     } catch (err) {
-      Alert.alert('Error', 'Could not connect to server');
+      if (err?.name === 'AbortError') {
+        Alert.alert('Login timed out', 'The server did not respond. Check that the backend is running and try again.');
+      } else {
+        Alert.alert('Error', 'Could not connect to server');
+      }
     } finally {
+      clearTimeout(timeoutId);
       setLoading(false);
     }
   };

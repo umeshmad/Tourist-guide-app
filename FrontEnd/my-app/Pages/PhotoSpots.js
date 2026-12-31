@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Text, View, TouchableOpacity, ScrollView, TextInput, Linking, Alert } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
@@ -133,10 +133,24 @@ const PHOTO_SPOTS_DATA = [
   }
 ];
 
-export default function PhotoSpots() {
+export default function PhotoSpots({ route }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedSpotId, setExpandedSpotId] = useState(null);
+
+  useEffect(() => {
+    const spotName = route?.params?.spotName;
+    if (spotName) {
+      const matched = PHOTO_SPOTS_DATA.find(
+        (s) => s.name.toLowerCase() === spotName.toLowerCase()
+      );
+      setSelectedCategory('All');
+      setSearchQuery(spotName);
+      if (matched) {
+        setExpandedSpotId(matched.id);
+      }
+    }
+  }, [route?.params?.spotName]);
 
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';

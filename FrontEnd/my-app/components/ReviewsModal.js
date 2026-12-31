@@ -12,6 +12,8 @@ import {
   Linking
 } from 'react-native';
 import { useColorScheme } from 'nativewind';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
 import BASE_URL from '../../../BackEnd/config.js';
 import starIcon from '../assets/star.png';
 import { notifyRatingUpdated } from '../utils/reviewUtils';
@@ -38,19 +40,90 @@ export default function ReviewsModal({
   const [rating, setRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
+  const [isScheduled, setIsScheduled] = useState(false);
+  const [hideFace, setHideFace] = useState(false);
+  const [selectedImages, setSelectedImages] = useState([]);
 
   useEffect(() => {
     if (visible && targetName) {
       fetchReviews(targetName);
+      loadUserAndScheduleStatus(targetName);
       setShowAddReview(false);
       setReviewText('');
-      setAuthorName('');
       setRating(5);
+      setHideFace(false);
+      setSelectedImages([]);
     } else {
       setData(null);
       setError(null);
     }
   }, [visible, targetName]);
+
+  const loadUserAndScheduleStatus = async (name) => {
+    try {
+      const [email, storedName] = await Promise.all([
+        AsyncStorage.getItem('userEmail'),
+        AsyncStorage.getItem('userName'),
+      ]);
+      const cleanEmail = (email || '').trim();
+      setUserEmail(cleanEmail);
+      if (storedName) setAuthorName(storedName);
+      else if (cleanEmail) setAuthorName(cleanEmail.split('@')[0]);
+
+      if (name) {
+        const keys = await AsyncStorage.getAllKeys();
+        const dayKeys = keys.filter((k) => k.startsWith('task_day_'));
+        if (dayKeys.length === 0) {
+          setIsScheduled(false);
+          return;
+        }
+        const entries = await AsyncStorage.multiGet(dayKeys);
+        const normalizedTarget = name.trim().toLowerCase();
+        const found = entries.some(([, value]) => {
+          if (!value) return false;
+          try {
+            const tasks = JSON.parse(value);
+            return Array.isArray(tasks) && tasks.some((item) => {
+              const itemName = (item?.name || item?.title || item?.placeName || '').trim().toLowerCase();
+              return itemName === normalizedTarget;
+            });
+          } catch {
+            return false;
+          }
+        });
+        setIsScheduled(found);
+      } else {
+        setIsScheduled(false);
+      }
+    } catch (err) {
+      console.error('Load schedule status error:', err);
+      setIsScheduled(false);
+    }
+  };
+
+  const handlePickImages = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Needed', 'Please allow photo library access to attach images to your review.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsMultipleSelection: true,
+        selectionLimit: 3 - selectedImages.length,
+        quality: 0.7,
+      });
+      if (!result.canceled && Array.isArray(result.assets)) {
+        const newUris = result.assets.map((a) => a.uri).filter(Boolean);
+        setSelectedImages((prev) => [...prev, ...newUris].slice(0, 3));
+      }
+    } catch (err) {
+      console.error('Image picker error:', err);
+      Alert.alert('Error', 'Could not pick images.');
+    }
+  };
 
   const fetchReviews = async (name) => {
     setLoading(true);
@@ -75,6 +148,14 @@ export default function ReviewsModal({
   };
 
   const handleAddReview = async () => {
+    if (!userEmail) {
+      Alert.alert('Login Required', 'Anonymous reviews are not allowed. Please log in to submit a review.');
+      return;
+    }
+    if (!hasVisited) {
+      Alert.alert('Visit Required', 'You can only add a review for places you have visited. Please mark this place as visited first.');
+      return;
+    }
     if (!reviewText.trim()) {
       Alert.alert('Missing Text', 'Please write a brief comment for your review.');
       return;
@@ -82,17 +163,39 @@ export default function ReviewsModal({
 
     setSubmitting(true);
     try {
+      const uploadedUrls = [];
+      for (const uri of selectedImages) {
+        const formData = new FormData();
+        const filename = uri.split('/').pop() || `review-${Date.now()}.jpg`;
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `image/${match[1]}` : 'image/jpeg';
+        formData.append('image', { uri, name: filename, type });
+
+        const uploadRes = await fetch(`${BASE_URL}/upload/image`, {
+          method: 'POST',
+          body: formData,
+        });
+        const uploadJson = await uploadRes.json();
+        if (uploadJson?.imageUrl) {
+          uploadedUrls.push(uploadJson.imageUrl);
+        }
+      }
+
       const res = await fetch(`${BASE_URL}/reviews/add`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           targetName: targetName.trim(),
           targetType: targetType || 'Attraction',
-          author_name: authorName.trim() || 'Traveler',
+          userEmail,
+          author_name: authorName.trim() || userEmail.split('@')[0],
+          hideFace,
+          images: uploadedUrls,
           rating: rating,
           text: reviewText.trim(),
           source: 'Tourist Guide User',
-          relative_time_description: 'Just now'
+          relative_time_description: 'Just now',
+          isScheduled: true
         })
       });
 
@@ -100,6 +203,8 @@ export default function ReviewsModal({
       if (result && result.success) {
         Alert.alert('Review Added!', 'Thank you for sharing your experience.');
         setReviewText('');
+        setSelectedImages([]);
+        setHideFace(false);
         setShowAddReview(false);
         // Refresh reviews list
         fetchReviews(targetName);
@@ -324,14 +429,26 @@ export default function ReviewsModal({
 
                 {/* Add Review Accordion Button */}
                 <TouchableOpacity
-                  onPress={() => setShowAddReview(!showAddReview)}
-                  className="bg-secondary-container rounded-2xl py-3.5 px-4 mb-4 flex-row items-center justify-between"
+                  onPress={() => {
+                    if (!userEmail) {
+                      Alert.alert('Login Required', 'Anonymous reviews are not allowed. Please log in first.');
+                      return;
+                    }
+                    if (!isScheduled) {
+                      Alert.alert('Scheduler Required', 'You can only review places added to your scheduler. Please add this place to your scheduler first.');
+                      return;
+                    }
+                    setShowAddReview(!showAddReview);
+                  }}
+                  className={`rounded-2xl py-3.5 px-4 mb-4 flex-row items-center justify-between ${
+                    isScheduled ? 'bg-secondary-container' : 'bg-gray-200 dark:bg-gray-700'
+                  }`}
                   activeOpacity={0.8}
                 >
-                  <Text className="text-on-secondary-container font-bold text-sm">
+                  <Text className={`font-bold text-sm ${isScheduled ? 'text-on-secondary-container' : 'text-gray-500 dark:text-gray-400'}`}>
                     {showAddReview ? '✕ Cancel Writing' : '✍️ Write a Review'}
                   </Text>
-                  <Text className="text-white text-xs">{showAddReview ? '▲' : '▼'}</Text>
+                  <Text className={`text-xs ${isScheduled ? 'text-white' : 'text-gray-500'}`}>{showAddReview ? '▲' : '▼'}</Text>
                 </TouchableOpacity>
 
                 {/* Add Review Form */}
@@ -378,6 +495,57 @@ export default function ReviewsModal({
                       className="bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-white mb-3"
                       style={{ textAlignVertical: 'top', minHeight: 70 }}
                     />
+
+                    {/* Hide Face Option */}
+                    <TouchableOpacity
+                      onPress={() => setHideFace(!hideFace)}
+                      className="flex-row items-center mb-3 py-1"
+                      activeOpacity={0.7}
+                    >
+                      <View className={`w-5 h-5 rounded-md mr-2.5 items-center justify-center border ${hideFace ? 'bg-primary-container border-primary-container' : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600'}`}>
+                        {hideFace && <Text className="text-white text-xs font-bold">✓</Text>}
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-gray-900 dark:text-white font-semibold text-xs">
+                          Hide my face (don't show profile photo)
+                        </Text>
+                        <Text className="text-gray-400 text-[10px]">
+                          Your name will still appear (no anonymous reviews)
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+
+                    {/* Add Photos */}
+                    <View className="mb-3">
+                      <View className="flex-row items-center justify-between mb-2">
+                        <Text className="text-gray-900 dark:text-white font-bold text-xs">
+                          Photos ({selectedImages.length}/3):
+                        </Text>
+                        {selectedImages.length < 3 && (
+                          <TouchableOpacity
+                            onPress={handlePickImages}
+                            className="bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 px-3 py-1.5 rounded-xl"
+                          >
+                            <Text className="text-primary-container text-xs font-bold">+ Add Photos</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                      {selectedImages.length > 0 && (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                          {selectedImages.map((uri, i) => (
+                            <View key={i} className="mr-2 relative">
+                              <Image source={{ uri }} className="w-16 h-16 rounded-xl bg-gray-200" />
+                              <TouchableOpacity
+                                onPress={() => setSelectedImages((prev) => prev.filter((_, idx) => idx !== i))}
+                                className="absolute -top-1.5 -right-1.5 bg-red-500 w-5 h-5 rounded-full items-center justify-center"
+                              >
+                                <Text className="text-white text-[10px] font-bold">✕</Text>
+                              </TouchableOpacity>
+                            </View>
+                          ))}
+                        </ScrollView>
+                      )}
+                    </View>
 
                     <TouchableOpacity
                       onPress={handleAddReview}
@@ -427,10 +595,16 @@ export default function ReviewsModal({
                         {/* Author row */}
                         <View className="flex-row items-center justify-between mb-2">
                           <View className="flex-row items-center flex-1 mr-2">
-                            <Image
-                              source={{ uri: avatarUrl }}
-                              className="w-9 h-9 rounded-full mr-2.5 bg-gray-200"
-                            />
+                            {rev.hideFace ? (
+                              <View className="w-9 h-9 rounded-full mr-2.5 bg-gray-200 dark:bg-gray-700 items-center justify-center">
+                                <Text className="text-base">👤</Text>
+                              </View>
+                            ) : (
+                              <Image
+                                source={{ uri: avatarUrl }}
+                                className="w-9 h-9 rounded-full mr-2.5 bg-gray-200"
+                              />
+                            )}
                             <View className="flex-1">
                               <Text
                                 className="text-gray-900 dark:text-white font-bold text-xs"
@@ -456,6 +630,19 @@ export default function ReviewsModal({
                         <Text className="text-gray-600 dark:text-gray-300 text-xs leading-5">
                           {rev.text}
                         </Text>
+
+                        {/* Review images */}
+                        {Array.isArray(rev.images) && rev.images.length > 0 && (
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2.5">
+                            {rev.images.map((imgUri, imgIdx) => (
+                              <Image
+                                key={imgIdx}
+                                source={{ uri: imgUri }}
+                                className="w-24 h-24 rounded-xl mr-2 bg-gray-200"
+                              />
+                            ))}
+                          </ScrollView>
+                        )}
 
                         {/* Source badge */}
                         <View className="mt-2.5 pt-2 border-t border-gray-50 dark:border-gray-700 flex-row items-center justify-between">

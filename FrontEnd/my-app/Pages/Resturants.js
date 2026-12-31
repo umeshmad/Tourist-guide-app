@@ -218,62 +218,65 @@ export default function Resturants() {
                     })}
                 </View>
 
-                {/* Popular Restaurants */}
-                {populerResturants.length > 0 && (
-                    <View className="px-5 pb-2">
-                        <Text style={{ fontSize: 18, fontWeight: '700', color: isDark ? '#F8FAFC' : COLORS.onSurface, marginBottom: 10 }}>
-                            Popular Restaurants
-                        </Text>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
-                            {populerResturants.map((r, index) => (
-                                <View
-                                    key={index}
-                                    style={[
-                                        {
-                                            width: 228,
-                                            height: 158,
-                                            borderRadius: 18,
-                                            overflow: 'hidden',
-                                            backgroundColor: '#E2E8F0',
-                                        },
-                                        SHADOWS.card,
-                                    ]}
-                                >
-                                    <ImageWithFallback source={{ uri: proxyImage(r.image_url_1) }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
-                                    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(19,27,46,0.42)', justifyContent: 'flex-end', padding: 12 }}>
-                                        <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 15 }} numberOfLines={1}>
-                                            {r.restaurant_name.replace(/ Restaurant$/i, '')}
-                                        </Text>
-                                        <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 2 }}>
-                                            {r.amenity_type} • {r.dining_type}
-                                        </Text>
-                                        <View className="flex-row items-center mt-1 gap-1">
-                                            <MaterialIcons name="star" size={13} color={COLORS.secondaryContainer} />
-                                            <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>{r.rating}</Text>
-                                            <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11 }}>({r.review_count})</Text>
-                                        </View>
-                                    </View>
-                                </View>
-                            ))}
-                        </ScrollView>
-                    </View>
-                )}
-
-                {/* All Restaurants */}
-                <View className="px-5 pt-3 pb-2">
-                    <Text style={{ fontSize: 18, fontWeight: '800', color: isDark ? '#F8FAFC' : COLORS.onSurface }}>
-                        All Restaurants
-                    </Text>
-                    <Text style={{ fontSize: 12, color: isDark ? '#94A3B8' : COLORS.onSurfaceVariant }}>
-                        {resturant.length} restaurants found
-                    </Text>
-                </View>
-
                 <FlatList
                     data={resturant}
                     keyExtractor={(item, index) => index.toString()}
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30 }}
+                    ListHeaderComponent={
+                        <View style={{ marginHorizontal: -16 }}>
+                            {/* Popular Restaurants */}
+                            {populerResturants.length > 0 && (
+                                <View className="px-5 pb-2">
+                                    <Text style={{ fontSize: 18, fontWeight: '700', color: isDark ? '#F8FAFC' : COLORS.onSurface, marginBottom: 10 }}>
+                                        Popular Restaurants
+                                    </Text>
+                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+                                        {populerResturants.map((r, index) => (
+                                            <View
+                                                key={index}
+                                                style={[
+                                                    {
+                                                        width: 228,
+                                                        height: 158,
+                                                        borderRadius: 18,
+                                                        overflow: 'hidden',
+                                                        backgroundColor: '#E2E8F0',
+                                                    },
+                                                    SHADOWS.card,
+                                                ]}
+                                            >
+                                                <ImageWithFallback source={{ uri: proxyImage(r.image_url_1) }} style={{ width: '100%', height: '100%', position: 'absolute' }} resizeMode="cover" />
+                                                <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(19,27,46,0.42)', justifyContent: 'flex-end', padding: 12 }}>
+                                                    <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 15 }} numberOfLines={1}>
+                                                        {r.restaurant_name.replace(/ Restaurant$/i, '')}
+                                                    </Text>
+                                                    <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 2 }}>
+                                                        {r.amenity_type} • {r.dining_type}
+                                                    </Text>
+                                                    <View className="flex-row items-center mt-1 gap-1">
+                                                        <MaterialIcons name="star" size={13} color={COLORS.secondaryContainer} />
+                                                        <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>{r.rating}</Text>
+                                                        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11 }}>({r.review_count})</Text>
+                                                    </View>
+                                                </View>
+                                            </View>
+                                        ))}
+                                    </ScrollView>
+                                </View>
+                            )}
+
+                            {/* All Restaurants */}
+                            <View className="px-5 pt-3 pb-2">
+                                <Text style={{ fontSize: 18, fontWeight: '800', color: isDark ? '#F8FAFC' : COLORS.onSurface }}>
+                                    All Restaurants
+                                </Text>
+                                <Text style={{ fontSize: 12, color: isDark ? '#94A3B8' : COLORS.onSurfaceVariant }}>
+                                    {resturant.length} restaurants found
+                                </Text>
+                            </View>
+                        </View>
+                    }
                     renderItem={({ item: resturant, index }) => {
                         const cardBg = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.9)';
                         const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(196,197,213,0.4)';
